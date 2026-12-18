@@ -98,47 +98,37 @@ function ring(n: number, rx: number, ry: number, gap?: { at: number; half: numbe
   });
 }
 
-/** Ring seats in the order new players get them: each next seat is the one furthest from the
- *  seats already taken (top first), so a small lobby doesn't bunch up on one side. */
-function spreadOrder(n: number): number[] {
-  const order = [0];
-  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), n - Math.abs(a - b));
-  while (order.length < n) {
-    let best = -1,
-      bestD = -1;
-    for (let s = 0; s < n; s++) {
-      if (order.includes(s)) continue;
-      const d = Math.min(...order.map((o) => gap(o, s)));
-      if (d > bestD) ((best = s), (bestD = d));
-    }
-    order.push(best);
-  }
-  return order;
-}
-
 /* Two layouts, each with exactly MAX_PLAYERS spots. Spots 0..ring-1 are ring seats; in the
    better lobby the rest are scene spots, in SCENE_SPOTS order (pool, ping pong, bedroom). */
 const RING_ONLY = {
   key: "ring",
   seats: ring(MAX_PLAYERS, 43, 41),
-  order: spreadOrder(MAX_PLAYERS),
+  firstScene: MAX_PLAYERS, // no scene spots
 };
 const BETTER = (() => {
   const n = MAX_PLAYERS - SCENE_TOTAL;
   if (n < 0) throw new Error("more scene spots than players");
-  const r = spreadOrder(n);
-  const sc = (k: number) => n + k; // scene spot k
-  // Scenes fill early (a 3-player lobby already has a pool game), mixed in with the ring.
-  const early = [r[0], sc(0), sc(1), r[1], sc(2), sc(3), r[2], sc(6), r[3], sc(4), sc(5)];
   return {
     key: "better",
     // The ring opens at the bottom-left, where the bedroom scene sits.
     seats: ring(n, 38, 38, { at: (3 * Math.PI) / 4, half: 0.62 }),
-    order: [...early, ...r.slice(4)],
+    firstScene: n,
   };
 })();
 
-/** Gives each player a spot that stays theirs while they're in the lobby. */
+/** A free scene spot is this many times likelier than a free ring seat, so the first few
+ *  players to join usually end up playing pool, ping pong or in the bedroom. */
+const SCENE_WEIGHT = 4;
+
+/** A random free spot for a new player, scene spots weighted up. */
+function pickSpot(free: number[], firstScene: number): number | undefined {
+  const w = (s: number) => (s >= firstScene ? SCENE_WEIGHT : 1);
+  let r = Math.random() * free.reduce((a, s) => a + w(s), 0);
+  for (const s of free) if ((r -= w(s)) < 0) return s;
+  return free[free.length - 1];
+}
+
+/** Gives each player a random spot that stays theirs while they're in the lobby. */
 function useSeats(players: PublicPlayer[], layout: typeof RING_ONLY): (PublicPlayer | undefined)[] {
   const seatOf = useRef(new Map<string, number>());
   const layoutKey = useRef(layout.key);
@@ -148,10 +138,11 @@ function useSeats(players: PublicPlayer[], layout: typeof RING_ONLY): (PublicPla
   const taken = new Set(seatOf.current.values());
   for (const p of players) {
     if (seatOf.current.has(p.id)) continue;
-    const free = layout.order.find((s) => !taken.has(s));
-    if (free === undefined) break;
-    seatOf.current.set(p.id, free);
-    taken.add(free);
+    const free = Array.from({ length: MAX_PLAYERS }, (_, s) => s).filter((s) => !taken.has(s));
+    const spot = pickSpot(free, layout.firstScene);
+    if (spot === undefined) break;
+    seatOf.current.set(p.id, spot);
+    taken.add(spot);
   }
   const spots: (PublicPlayer | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
   for (const p of players) {

@@ -8,7 +8,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 1. **TV.** Open `http://localhost:3000/tv` on the laptop that's plugged into the TV and click **host a game**.
    The TV shows a QR code, the address, and a 6-letter code.
 2. **Phones.** Everyone scans the QR code, imports their Instagram export (the `.zip`, or
-   `liked_posts.json` from inside it), picks a name and an emoji, and joins.
+   `liked_posts.json` from inside it), picks a name and an emote (the top 100 trending on BetterTTV), and joins.
 3. **Settings (on the TV).** Reels per player (10–50), reroll time (default 30s), how long each reel
    plays (default 10s), voting time (default 5s), a round cap, and an optional speed bonus.
 4. **Reroll.** Each phone deals a random hand of N thumbnails from that person's likes. Don't like the
@@ -39,9 +39,9 @@ The TV (shared screen) next to what a phone shows at the same moment, through on
 | **Reveal** | ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | <img src="screenshots/11-phone-correct.png" width="180" alt="Phone: correct!"> <img src="screenshots/16-phone-yours.png" width="180" alt="Phone: that was yours"> |
 | **Game over** | ![TV final results and awards](screenshots/13-tv-results.png) | <img src="screenshots/14-phone-results.png" width="180" alt="Phone: your place"> |
 
-Before joining, each phone imports its Instagram export:
+Before joining, each phone imports its Instagram export. The guide on the phone shows how to get it:
 
-<img src="screenshots/02-phone-home.png" width="180" alt="Phone: import and join">
+<img src="screenshots/17-phone-upload-guide.png" width="180" alt="Phone: how to get your Instagram export"> <img src="screenshots/02-phone-home.png" width="180" alt="Phone: import, then pick a name and avatar">
 
 ## Running it
 

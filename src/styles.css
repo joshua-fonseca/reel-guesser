@@ -101,9 +101,14 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .howto ol { padding-left: 1.2rem; margin: .5rem 0; }
 .howto b { color: var(--ink); }
 
-.avatars { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; }
-.avatar-pick { background: none; border: 1px solid transparent; font-size: 2.4rem; padding: .3rem 0; display: grid; place-items: center; cursor: pointer; filter: grayscale(.6); opacity: .7; }
+/* 100 emotes, 4 to a row (big enough to tap on a phone): a box about 3½ rows tall that scrolls on its own (the half row hints there's more) */
+.avatars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; max-height: 19rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; position: relative; padding: .3rem; border: 1px solid var(--rule-soft); }
+.avatar-pick { background: none; border: 1px solid transparent; padding: .45rem 0; display: grid; place-items: center; cursor: pointer; filter: grayscale(.6); opacity: .7; }
 .avatar-pick.on { border-color: var(--ink); filter: none; opacity: 1; }
+/* wide emotes shrink to their cell instead of stretching the grid sideways */
+.avatar-pick { min-width: 0; overflow: hidden; }
+.avatar-pick .av { max-width: 100%; font-size: clamp(2.3rem, 11vw, 3.2rem); }
+.avatar-pick .av img { max-width: 100%; }
 
 /* lobby */
 .code { font-size: 2.6rem; font-weight: 300; letter-spacing: .3em; margin-right: -.3em; }

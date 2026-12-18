@@ -124,10 +124,10 @@ export function ImportPanel({
       <details className="howto">
         <summary>How do I get my export?</summary>
         <ol>
-          <li>Instagram → Profile → ☰ → <b>Accounts Center</b> → Your information and permissions → <b>Export your information</b> → Export to device.</li>
+          <li>Instagram → your profile picture (bottom right) → ☰ (top right) → <b>Meta Accounts Center</b> → Your information and permissions → <b>Export your information</b> → <b>Create export</b> → choose your profile → <b>Export to device</b>.</li>
           <li>Customize information → untick everything except <b>Likes</b>.</li>
-          <li>Date range: <b>Last month</b> (or whatever you want). Format: <b>JSON</b>. Media quality: Low.</li>
-          <li>Start export, wait for the email (minutes to hours), download the .zip and drop it here.</li>
+          <li>Date range: <b>Last month</b> (or whatever you want, as long as it's a date range with at least 10 reels you've liked). Format: <b>JSON</b>. Media quality: Low.</li>
+          <li>Start export, wait for the email, download the .zip and drop it here.</li>
         </ol>
         <p className="hint">Your file is read entirely on this device. The game server only gets reel links: the ones in your time range, to skip deleted or private reels, and the ones you end up picking.</p>
       </details>

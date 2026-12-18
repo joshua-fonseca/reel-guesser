@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { emitAck } from "../lib/game.ts";
 import type { LikedReel } from "../lib/parseLikes.ts";
 import { getAvatar, getName, playerId, setAvatar, setName, type ImportOpts } from "../lib/storage.ts";
@@ -22,6 +22,14 @@ export function Home({
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("code")?.toUpperCase() ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
+
+  // The picker scrolls inside its own box; start it with your saved avatar in view.
+  useEffect(() => {
+    const box = grid.current;
+    const on = box?.querySelector<HTMLElement>(".avatar-pick.on");
+    if (box && on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.offsetHeight / 2; // offsetTop is relative to the box
+  }, []);
 
   const ready = name.trim().length > 0 && poolCount > 0;
 
@@ -53,7 +61,7 @@ export function Home({
       <section className="card">
         <h2>2 · name and avatar</h2>
         <input className="big" placeholder="your name" maxLength={20} value={name} onChange={(e) => setN(e.target.value)} />
-        <div className="avatars">
+        <div className="avatars" ref={grid}>
           {EMOTES.map((e) => (
             <button key={e.id} className={`avatar-pick ${e.id === avatar ? "on" : ""}`} onClick={() => setA(e.id)} title={e.code} aria-label={e.code}>
               <Avatar a={e.id} />

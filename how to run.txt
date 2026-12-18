@@ -179,7 +179,10 @@ Someone left / their phone died:
   - To remove someone, hover their name in the TV lobby and click the X.
 
 How to get the Instagram export (each player, once):
-  Instagram > Profile > menu > Accounts Center > Your information and permissions
-  > Export your information > Export to device > Customize information: ONLY "Likes"
-  > Date range: Last month > Format: JSON > Media quality: Low > Start export.
+  Instagram > your profile picture (bottom right) > menu (top right)
+  > Meta Accounts Center > Your information and permissions
+  > Export your information > Create export > choose your profile > Export to device
+  > Customize information: ONLY "Likes"
+  > Date range: Last month (or any range with at least 10 reels you've liked)
+  > Format: JSON > Media quality: Low > Start export.
   Wait for the email, download the .zip, and drop it into the game.
