@@ -63,12 +63,14 @@ Start the game with a free Cloudflare tunnel (no account needed):
 
     npm run tunnel
 
-Wait until it prints:
+It first says "waiting for the link to go live..." (usually 5-15 seconds).
+The game only starts once the link works. Wait until it prints:
 
     friends anywhere can join at: https://something-random.trycloudflare.com
 
 Then:
   1. Open  http://localhost:3000/tv  on the TV laptop and host a game.
+     (Before that line appears the game isn't running yet, so /tv won't load.)
      The QR code on the TV already uses the online link.
   2. Send that https link to your online friends. They open it on their phone,
      import their export, and join with the code on the TV.
@@ -78,8 +80,7 @@ Then:
 Notes:
   - The link is different every time you run "npm run tunnel". Send the new one.
   - People in the room can use the same link (or the Wi-Fi address).
-  - Only send the link after it's printed. Opening it earlier can make
-    a phone say "can't find server" for a while.
+  - Send the link only after the "friends anywhere" line is printed.
 
 
 ----------------------------------------------------------------------
@@ -127,6 +128,16 @@ If you get "address already in use" / port 3000 is busy:
 ----------------------------------------------------------------------
 6. IF SOMETHING GOES WRONG
 ----------------------------------------------------------------------
+
+"I can't join on my phone":
+  - Join button stays grey: that phone hasn't imported an Instagram export yet,
+    or there's no name entered. Every phone needs ITS OWN export. If the .zip is on
+    your laptop, send it to your phone first (AirDrop / Google Drive / email),
+    then tap the import box and pick it.
+  - Page won't load ("can't find server" / "can't connect"): the phone may have
+    opened the link before it was live and remembered that. Toggle airplane mode
+    (or Wi-Fi) off and on, then open the link again. Or wait a minute.
+  - Check the link really works: open it in the laptop's browser.
 
 Phones on the Wi-Fi can't open the page:
   - Make sure they use the http://192.168.x.x:3000 address the server prints
