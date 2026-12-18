@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ReelEmbed } from "../components/ReelEmbed.tsx";
 import { useVolumes } from "../lib/tvAudio.ts";
 import { VolumeSlider } from "./VolumeControls.tsx";
+import type { Phase, ReelKind } from "../../shared/types.ts";
 
-/** watch: autoplay on loop · vote: paused · reveal: back to the start, paused, host can replay it */
-export type ReelMode = "watch" | "vote" | "reveal";
-import type { ReelKind } from "../../shared/types.ts";
+/** The round phases the reel is on screen for. */
+export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal">;
 
 /**
  * Plays the reel on the TV. If the server could resolve a direct video URL
@@ -16,7 +16,7 @@ import type { ReelKind } from "../../shared/types.ts";
  * back to the start (paused) so the host can watch the whole thing if they want.
  * The embed fallback can't be controlled from code, so none of that applies to it.
  */
-export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mode: ReelMode }) {
+export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; phase: ReelPhase }) {
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -45,8 +45,8 @@ export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mod
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
-    if (mode === "vote") return void v.pause();
-    if (mode === "reveal") {
+    if (phase === "guess") return void v.pause();
+    if (phase === "reveal") {
       v.pause();
       v.currentTime = 0;
       return;
@@ -64,14 +64,13 @@ export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mod
     return () => {
       current = false;
     };
-  }, [src, mode]);
+  }, [src, phase]);
 
   const togglePlay = () => {
     const v = ref.current;
     if (!v) return;
     if (v.paused) {
-      if (v.ended) v.currentTime = 0;
-      v.muted = false;
+      v.muted = false; // play() on an ended video starts it over by itself
       setMuted(false);
       v.play().catch(() => {});
     } else v.pause();
@@ -91,10 +90,9 @@ export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mod
         ref={ref}
         src={src}
         playsInline
-        loop={mode === "watch"}
+        loop={phase === "watch"}
         onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onPause={() => setIsPlaying(false)} // also fires when the reel reaches its end
         onError={() => setSrc(null)}
       />
       {muted && (
@@ -109,7 +107,7 @@ export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mod
         </button>
       )}
       <div className="reel-controls">
-        {mode === "reveal" && (
+        {phase === "reveal" && (
           <button className="btn small" onClick={togglePlay}>
             {isPlaying ? "⏸ pause" : "▶ watch the whole reel"}
           </button>

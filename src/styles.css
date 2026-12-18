@@ -138,7 +138,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .embed-open { color: var(--muted) !important; display: block; text-align: center; font-size: .8rem; color: var(--muted); padding: .4rem; border-top: 1px solid var(--rule-soft); }
 
 /* round */
-.round-head { display: flex; justify-content: space-between; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.round-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
 .vote-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; }
 .vote { position: relative; background: var(--surface); border: 1px solid var(--rule-soft); padding: .9rem .5rem; display: flex; flex-direction: column; align-items: center; gap: .25rem; cursor: pointer; transition: border-color .15s; }
 .vote:hover:not(:disabled) { border-color: var(--ink); }
@@ -193,7 +193,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 
 /* ---------- TV ---------- */
 html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
-.tv { min-height: 100dvh; padding: 2.5rem 3rem; }
+.tv { --tv-pad: 2.5rem; min-height: 100dvh; padding: var(--tv-pad) 3rem; }
 .tv h1 { font-size: 2.6rem; letter-spacing: -.02em; }
 .tv-home, .tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; max-width: 60rem; margin: 0 auto; }
 .tv-home .btn.primary { padding: 1.1rem 2.4rem; font-size: 1.2rem; }
@@ -214,10 +214,13 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .tv-players li:hover .kick { opacity: 1; }
 
 .tv-round { display: grid; grid-template-columns: auto minmax(22rem, 1fr); gap: 3rem; align-items: start; max-width: 110rem; margin: 0 auto; }
-.tv-stage { display: flex; justify-content: center; }
+/* The reel fills the screen height minus the page padding and the controls under it
+   (replay button + volume slider). A fixed height, not flex: the grid column sizes
+   itself from the video, so the video can't size itself from the column. */
+.tv-stage { display: flex; justify-content: center; --reel-h: calc(100dvh - 2 * var(--tv-pad) - 5rem); }
 .tv-reel { position: relative; display: flex; flex-direction: column; gap: .5rem; }
-.tv-reel video { display: block; height: calc(100dvh - 11rem); max-width: 60vw; aspect-ratio: 9 / 16; object-fit: contain; background: #000; border: 1px solid var(--ink); }
-.tv-reel.loading { height: calc(100dvh - 11rem); aspect-ratio: 9 / 16; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--rule-soft); }
+.tv-reel video { display: block; height: var(--reel-h); max-width: 60vw; aspect-ratio: 9 / 16; object-fit: contain; background: #000; border: 1px solid var(--ink); }
+.tv-reel.loading { height: var(--reel-h); aspect-ratio: 9 / 16; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--rule-soft); }
 .tv-reel .embed { max-width: 540px; width: calc((100dvh - 8rem) * 0.62); }
 .tv-reel .embed iframe { height: calc(100dvh - 8rem); }
 .unmute { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: var(--surface); }
@@ -233,9 +236,9 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .unreachable code { color: var(--ink); font-family: ui-monospace, monospace; font-size: .9em; }
 
 /* TV volume sliders */
-.music-volume { position: fixed; top: .6rem; right: 1.5rem; z-index: 10; width: 18rem; padding: .35rem .8rem; background: var(--surface); border: 1px solid var(--rule); }
-.tv-round { padding-top: 3.5rem; } /* room for the music slider */
-.reel-controls { display: flex; flex-direction: column; gap: .5rem; }
+.round-head-right { display: flex; align-items: center; gap: 2rem; }
+.music-volume { width: 16rem; }
+.reel-controls { display: contents; } /* its button + slider sit straight in the .tv-reel column */
 .reel-controls .btn { align-self: center; }
 .vol { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
 .vol input { width: 100%; accent-color: var(--ink); }

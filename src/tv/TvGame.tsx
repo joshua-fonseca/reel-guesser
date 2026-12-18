@@ -1,7 +1,7 @@
 import { socket } from "../lib/game.ts";
 import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
-import { TvReel } from "./TvReel.tsx";
+import { TvReel, type ReelPhase } from "./TvReel.tsx";
 import { useEffect } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
 import { MusicVolume } from "./VolumeControls.tsx";
@@ -67,16 +67,18 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   return (
     <main className="tv tv-round">
       <section className="tv-stage">
-        <TvReel key={r.code} code={r.code} kind={r.kind} mode={v.phase === "watch" ? "watch" : v.phase === "guess" ? "vote" : "reveal"} />
+        <TvReel key={r.code} code={r.code} kind={r.kind} phase={v.phase as ReelPhase /* a round is only shown in these */} />
       </section>
 
-      <MusicVolume />
       <section className="tv-side">
         <div className="round-head">
           <span>
             reel {r.index + 1} of {r.total}
           </span>
-          <span className="code-small">{v.code}</span>
+          <span className="round-head-right">
+            <MusicVolume />
+            <span className="code-small">{v.code}</span>
+          </span>
         </div>
 
         {v.phase === "watch" && (
