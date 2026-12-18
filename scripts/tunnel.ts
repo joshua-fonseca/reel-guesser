@@ -43,23 +43,32 @@ const onOutput = (buf: Buffer) => {
   if (!m || started) return;
   started = true;
   clearTimeout(timeout);
+  startWhenLive(m[0]);
+};
+
+/** Start the game only once the link resolves, so the TV never shows a QR code that isn't live yet. */
+async function startWhenLive(url: string) {
+  console.log("  waiting for the link to go live…");
+  await waitForDns(url);
   const server = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
     stdio: "inherit",
-    env: { ...process.env, PORT, PUBLIC_URL: m[0] },
+    env: { ...process.env, PORT, PUBLIC_URL: url },
   });
   kids.push(server);
   server.on("exit", (code) => quit(code ?? 0));
-  announceWhenLive(m[0]);
-};
+  setTimeout(() => {
+    console.log(`\n  friends anywhere can join at: ${url}`);
+    console.log("  (the TV's QR code uses it too. The link changes every run. Ctrl-C to stop.)\n");
+  }, 1500);
+}
 tunnel.stdout!.on("data", onOutput);
 tunnel.stderr!.on("data", onOutput);
 
 /**
- * A new trycloudflare link takes a few seconds to exist in DNS. Anyone who opens it
- * earlier gets "can't find server", and their device may remember that for a while.
- * So only print the link once public DNS can resolve it.
+ * A new trycloudflare link takes a few seconds to exist in DNS. A phone that opens it
+ * earlier gets "can't find server" and may remember that for minutes.
  */
-async function announceWhenLive(url: string) {
+async function waitForDns(url: string) {
   const host = new URL(url).hostname;
   for (let i = 0; i < 30; i++) {
     try {
@@ -70,6 +79,4 @@ async function announceWhenLive(url: string) {
     await new Promise((r) => setTimeout(r, 2000));
   }
   await new Promise((r) => setTimeout(r, 3000));
-  console.log(`\n  friends anywhere can join at: ${url}`);
-  console.log("  (the TV's QR code uses it too. The link changes every run. Ctrl-C to stop.)\n");
 }
