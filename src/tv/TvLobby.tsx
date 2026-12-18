@@ -4,15 +4,19 @@ import { socket } from "../lib/game.ts";
 import { estimate } from "../lib/estimate.ts";
 import { MAX_PLAYERS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type Settings } from "../../shared/types.ts";
 
-function useJoinBase(): string {
+/**
+ * Where phones should go. "" while loading; null when there's no address phones can
+ * reach (the TV is on localhost, there's no tunnel, and WSL's address is private).
+ */
+function useJoinBase(): string | null {
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const [base, setBase] = useState(local ? "" : location.origin);
+  const [base, setBase] = useState<string | null>(local ? "" : location.origin);
   useEffect(() => {
     if (!local) return;
     fetch("/api/info")
       .then((r) => r.json())
-      .then((j) => setBase(j.publicUrl || j.urls?.[0] || location.origin))
-      .catch(() => setBase(location.origin));
+      .then((j) => setBase(j.publicUrl || j.urls?.[0] || null))
+      .catch(() => setBase(null));
   }, [local]);
   return base;
 }
@@ -41,6 +45,7 @@ export function TvLobby({ v }: { v: LobbyView }) {
   const est = estimate(v);
   const notReady = v.players.filter((p) => p.poolCount === 0);
   const joinUrl = base ? `${base}/?code=${v.code}` : "";
+  const unreachable = base === null;
 
   useEffect(() => {
     if (!joinUrl) return;
@@ -56,8 +61,20 @@ export function TvLobby({ v }: { v: LobbyView }) {
     <main className="tv tv-lobby">
       <section className="tv-join">
         <small>join on your phone</small>
-        {qr && <img className="qr" src={qr} alt="QR code to join" />}
-        <div className="join-url">{base.replace(/^https?:\/\//, "")}</div>
+        {unreachable ? (
+          <div className="unreachable">
+            <b>phones can't reach this laptop yet</b>
+            <p>
+              stop the game (Ctrl-C in the terminal), run <code>npm run tunnel</code>, then refresh this page.
+              the tunnel's link works for everyone, even in the same room.
+            </p>
+          </div>
+        ) : (
+          <>
+            {qr && <img className="qr" src={qr} alt="QR code to join" />}
+            <div className="join-url">{(base ?? "").replace(/^https?:\/\//, "")}</div>
+          </>
+        )}
         <small>code</small>
         <div className="code">{v.code}</div>
       </section>

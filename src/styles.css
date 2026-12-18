@@ -228,3 +228,6 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .tv .av.big { font-size: 4rem; }
 .vote-count { display: flex; align-items: baseline; gap: .5rem; }
 .vote-count b { font-size: 3rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+.unreachable { max-width: 26rem; border: 1px solid var(--ink); padding: 1.2rem 1.4rem; text-align: left; }
+.unreachable p { margin: .5rem 0 0; color: var(--muted); }
+.unreachable code { color: var(--ink); font-family: ui-monospace, monospace; font-size: .9em; }

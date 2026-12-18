@@ -34,6 +34,7 @@ kept in memory only.
 
 The game runs inside WSL. Phones need to reach the laptop's Wi-Fi address on port 3000.
 
+- In WSL's default NAT mode the server detects (via `wslinfo`) that its address is unreachable from other devices, prints no Wi-Fi address, and the TV asks you to use `npm run tunnel`. The tunnel is the easiest option even for a same-room game.
 - If the server prints a `192.168.x.x` address, WSL is in mirrored networking mode, so that part is already done.
   If phones still time out, allow the port through Windows Firewall (PowerShell as admin):
   ```powershell

@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { execFileSync } from "node:child_process";
 import { Server, type Socket } from "socket.io";
 import { GameError, Lobby, makeCode } from "./lobby.ts";
 import type { ClientToServer, ServerToClient } from "../shared/types.ts";
@@ -25,8 +26,23 @@ const seats = new Map<string, { code: string; playerId: string }>();
 
 const app = express();
 
+/**
+ * WSL's default "NAT" networking gives Linux a private address that nothing else on the
+ * Wi-Fi can reach. Advertising it would send phones to a dead end, so in that case we
+ * advertise nothing and point people at the tunnel instead.
+ */
+function detectWslNat(): boolean {
+  try {
+    return execFileSync("wslinfo", ["--networking-mode"], { timeout: 2000, stdio: ["ignore", "pipe", "ignore"] }).toString().trim() === "nat";
+  } catch {
+    return false; // not WSL, or an old WSL without wslinfo
+  }
+}
+const WSL_NAT = detectWslNat();
+
 /** LAN addresses, so the TV can show phones where to go even when opened as localhost. */
 function lanUrls(): string[] {
+  if (WSL_NAT) return [];
   const out: string[] = [];
   for (const addrs of Object.values(networkInterfaces()))
     for (const a of addrs ?? []) if (a.family === "IPv4" && !a.internal) out.push(`http://${a.address}:${PORT}`);
@@ -66,7 +82,7 @@ function removeLobby(code: string): void {
 app.get("/api/info", (req, res) => {
   // Only the TV on this laptop needs the LAN addresses. Don't hand them to the internet via the tunnel.
   const local = isLoopback(req.socket.remoteAddress) && !req.headers["cf-connecting-ip"];
-  res.json({ urls: local ? lanUrls() : [], publicUrl: process.env.PUBLIC_URL ?? null, video: videoResolverAvailable() });
+  res.json({ urls: local ? lanUrls() : [], publicUrl: process.env.PUBLIC_URL ?? null, wslNat: WSL_NAT, video: videoResolverAvailable() });
 });
 app.get("/api/video/:code", async (req, res) => {
   const code = req.params.code;
@@ -315,5 +331,11 @@ http.listen(PORT, "0.0.0.0", () => {
   console.log(`  TV (open on this laptop): http://localhost:${PORT}/tv`);
   for (const u of lanUrls()) console.log(`  Phones (same Wi-Fi):      ${u}`);
   if (process.env.PUBLIC_URL) console.log(`  Phones (anywhere):        ${process.env.PUBLIC_URL}`);
+  else if (WSL_NAT) {
+    console.log("");
+    console.log("  ⚠ Phones can't reach this laptop directly: WSL is in NAT mode, so its address is");
+    console.log("    private to this computer, even for people on the same Wi-Fi.");
+    console.log("    Stop this (Ctrl-C) and run   npm run tunnel   instead. Its link works for everyone.");
+  }
   console.log("");
 });

@@ -34,17 +34,20 @@ cloudflared (needed only for friends online) is already installed. To reinstall 
 
 
 ----------------------------------------------------------------------
-2. PLAY WITH PEOPLE IN THE SAME ROOM (same Wi-Fi)
+2. PLAY WITH PEOPLE IN THE SAME ROOM
 ----------------------------------------------------------------------
 
-Start the game:
+On this laptop, use the tunnel even when everyone is in the same room:
 
-    npm start
+    npm run tunnel
 
-It prints something like:
+(see section 3 for what it prints). WSL runs in "NAT" mode here, which gives the
+game a private address that phones can't reach, even on the same Wi-Fi. So
+"npm start" on its own only works for the TV. It warns you about this, and the
+TV shows "phones can't reach this laptop yet" instead of a QR code.
 
-    TV (open on this laptop): http://localhost:3000/tv
-    Phones (same Wi-Fi):      http://192.168.x.x:3000
+(If you ever switch WSL to mirrored networking, see the bottom of this file,
+"npm start" prints a "Phones (same Wi-Fi)" address and that works too.)
 
 Then:
   1. On the laptop that's on the TV, open  http://localhost:3000/tv
@@ -141,12 +144,18 @@ If you get "address already in use" / port 3000 is busy:
     (or Wi-Fi) off and on, then open the link again. Or wait a minute.
   - Check the link really works: open it in the laptop's browser.
 
-Phones on the Wi-Fi can't open the page:
-  - Make sure they use the http://192.168.x.x:3000 address the server prints
-    (not localhost).
-  - Windows Firewall may be blocking it. Open PowerShell AS ADMIN and run:
-      New-NetFirewallRule -DisplayName "reel guesser" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
-  - Or just use "npm run tunnel" and have everyone use the https link.
+Safari says "the server stopped responding" / the page never loads:
+  - The phone is probably on a 192.168.x.x address. On this laptop nothing
+    outside it can reach those. Use the https://...trycloudflare.com link from
+    "npm run tunnel" instead.
+
+Want the Wi-Fi address to work without the tunnel? (optional, advanced)
+  This changes WSL for ALL your projects. In PowerShell AS ADMIN:
+    1. In C:\Users\joshu\.wslconfig, remove the # in front of
+       networkingMode=mirrored, then run:  wsl --shutdown   and reopen the terminal.
+    2. Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow
+    3. New-NetFirewallRule -DisplayName "reel guesser" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
+  Then "npm start" prints a "Phones (same Wi-Fi)" address phones can open.
 
 Reels don't play by themselves (TV says "click play on the reel"):
   - Check yt-dlp:  yt-dlp --version
