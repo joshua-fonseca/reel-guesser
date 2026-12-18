@@ -28,17 +28,20 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 
 ## Screenshots
 
-The TV (shared screen) and a phone, through one round. More in [`screenshots/`](screenshots/). Reel thumbnails and videos are blurred on purpose.
+The TV (shared screen) next to what a phone shows at the same moment, through one round. More in [`screenshots/`](screenshots/). Reel thumbnails and videos are blurred on purpose.
 
-| TV lobby | TV, watching the reel |
-| --- | --- |
-| ![TV lobby with QR code and settings](screenshots/04-tv-lobby.png) | ![TV playing the reel](screenshots/07-tv-watch.png) |
-| **TV reveal** | **TV results** |
-| ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | ![TV final results](screenshots/13-tv-results.png) |
+| Moment | TV | Phone |
+| --- | --- | --- |
+| **Joining** | ![TV lobby with QR code and settings](screenshots/04-tv-lobby.png) | <img src="screenshots/03-phone-lobby.png" width="180" alt="Phone: joined the lobby"> |
+| **Picking reels** | ![TV during the reroll](screenshots/05-tv-reroll.png) | <img src="screenshots/06-phone-reroll.png" width="180" alt="Phone: reroll your hand of reels"> |
+| **Watching** | ![TV playing the reel](screenshots/07-tv-watch.png) | <img src="screenshots/08-phone-watch.png" width="180" alt="Phone: watch the TV"> |
+| **Voting** | ![TV while phones vote](screenshots/10-tv-vote.png) | <img src="screenshots/09-phone-vote.png" width="180" alt="Phone: who liked this?"> <img src="screenshots/15-phone-react.png" width="180" alt="Phone after voting: thumbs up or down"> |
+| **Reveal** | ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | <img src="screenshots/11-phone-correct.png" width="180" alt="Phone: correct!"> <img src="screenshots/16-phone-yours.png" width="180" alt="Phone: that was yours"> |
+| **Game over** | ![TV final results and awards](screenshots/13-tv-results.png) | <img src="screenshots/14-phone-results.png" width="180" alt="Phone: your place"> |
 
-| Phone: import & join | Phone: reroll | Phone: vote | Phone: correct! |
-| --- | --- | --- | --- |
-| ![](screenshots/02-phone-home.png) | ![](screenshots/06-phone-reroll.png) | ![](screenshots/09-phone-vote.png) | ![](screenshots/11-phone-correct.png) |
+Before joining, each phone imports its Instagram export:
+
+<img src="screenshots/02-phone-home.png" width="180" alt="Phone: import and join">
 
 ## Running it
 
