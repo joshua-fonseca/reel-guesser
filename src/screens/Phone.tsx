@@ -53,24 +53,28 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
   const byId = new Map(v.players.map((p) => [p.id, p]));
 
   if (v.phase === "watch")
+    // Same screen for everyone (a peek at the owner's phone gives nothing away); the owner
+    // just gets the "shhh." reminder at the bottom.
     return (
-      <main className="page phone-center">
+      <main className={`page phone-center${r.isYours ? " owner-watch" : ""}`}>
         <Me v={v} />
         <span className="av huge">📺</span>
         <h1>watch the reel on the TV</h1>
-        {r.isYours && <p className="notice">🤫 this one's yours. keep a straight face.</p>}
         {v.deadline === null ? <p className="hint">the reel's loading…</p> : <TimerBar deadline={v.deadline} offset={offset} label="voting opens in" />}
+        {r.isYours && <Shhh />}
       </main>
     );
 
   if (v.phase === "guess") {
+    // Your own reel: the same screen as everyone else's (so a glance at your phone gives
+    // nothing away), with every name greyed out and a reminder at the bottom.
     if (r.isYours)
       return (
-        <main className="page phone-center">
+        <main className="page owner-vote">
           <Me v={v} />
-          <span className="av huge">🤫</span>
-          <h1>it's yours. sit tight</h1>
-          <TimerBar deadline={v.deadline} offset={offset} />
+          <TimerBar deadline={v.deadline} offset={offset} label="who liked it?" />
+          <VoteGrid v={v} disabled />
+          <Shhh />
         </main>
       );
     if (r.myVote) {
@@ -89,16 +93,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
       <main className="page">
         <Me v={v} />
         <TimerBar deadline={v.deadline} offset={offset} label="who liked it?" />
-        <div className="vote-grid">
-          {v.players
-            .filter((p) => p.id !== v.you)
-            .map((p) => (
-              <button key={p.id} className="vote" onClick={() => socket.emit("vote", p.id)}>
-                <Avatar a={p.avatar} />
-                <span>{p.name}</span>
-              </button>
-            ))}
-        </div>
+        <VoteGrid v={v} />
       </main>
     );
   }
@@ -129,6 +124,32 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
       <b>{right ? "correct!" : r.myVote ? "nope" : "too slow"}</b>
       <small>it was {owners}</small>
     </ReactSplit>
+  );
+}
+
+/** The owner's reminder, pinned to the bottom of an otherwise ordinary-looking screen. */
+function Shhh() {
+  return (
+    <div className="shhh">
+      <b>shhh.</b>
+      <p>it's your reel. don't leak your screen</p>
+    </div>
+  );
+}
+
+/** Everyone but you, as buttons to vote for. Disabled (all greyed out) on your own reel. */
+function VoteGrid({ v, disabled = false }: { v: LobbyView; disabled?: boolean }) {
+  return (
+    <div className={`vote-grid${disabled ? " off" : ""}`}>
+      {v.players
+        .filter((p) => p.id !== v.you)
+        .map((p) => (
+          <button key={p.id} className="vote" disabled={disabled} onClick={() => socket.emit("vote", p.id)}>
+            <Avatar a={p.avatar} />
+            <span>{p.name}</span>
+          </button>
+        ))}
+    </div>
   );
 }
 
