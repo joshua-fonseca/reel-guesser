@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ReelEmbed } from "../components/ReelEmbed.tsx";
 import { useVolumes } from "../lib/tvAudio.ts";
+import { VolumeSlider } from "./VolumeControls.tsx";
+
+/** watch: autoplay on loop · vote: paused · reveal: back to the start, paused, host can replay it */
+export type ReelMode = "watch" | "vote" | "reveal";
 import type { ReelKind } from "../../shared/types.ts";
 
 /**
@@ -8,12 +12,14 @@ import type { ReelKind } from "../../shared/types.ts";
  * (yt-dlp installed), it's a real <video> that autoplays with sound. Otherwise
  * it falls back to Instagram's embed, which needs one click on ▶.
  *
- * `playing` is true while everyone's watching; once voting opens the reel pauses
- * (the embed fallback can't be controlled, so it keeps going).
+ * It plays while everyone's watching, pauses when voting opens, and at the reveal goes
+ * back to the start (paused) so the host can watch the whole thing if they want.
+ * The embed fallback can't be controlled from code, so none of that applies to it.
  */
-export function TvReel({ code, kind, playing }: { code: string; kind: ReelKind; playing: boolean }) {
+export function TvReel({ code, kind, mode }: { code: string; kind: ReelKind; mode: ReelMode }) {
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
   const { reel: volume } = useVolumes();
 
@@ -39,18 +45,37 @@ export function TvReel({ code, kind, playing }: { code: string; kind: ReelKind; 
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
-    if (!playing) {
+    if (mode === "vote") return void v.pause();
+    if (mode === "reveal") {
       v.pause();
+      v.currentTime = 0;
       return;
     }
     v.muted = false;
-    v.play().catch(() => {
-      // Browser blocked sound autoplay (no click on the page yet): play muted instead.
+    let current = true; // false once the mode changes, so a late rejection can't restart the reel
+    v.play().catch((err: unknown) => {
+      // Only a blocked-autoplay error means "no sound allowed yet": play muted instead.
+      // Anything else (e.g. AbortError because voting opened and we paused it) is ignored.
+      if (!current || (err as { name?: string })?.name !== "NotAllowedError") return;
       v.muted = true;
       setMuted(true);
       v.play().catch(() => {});
     });
-  }, [src, playing]);
+    return () => {
+      current = false;
+    };
+  }, [src, mode]);
+
+  const togglePlay = () => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) {
+      if (v.ended) v.currentTime = 0;
+      v.muted = false;
+      setMuted(false);
+      v.play().catch(() => {});
+    } else v.pause();
+  };
 
   if (src === undefined) return <div className="tv-reel loading">loading reel…</div>;
   if (src === null)
@@ -62,7 +87,16 @@ export function TvReel({ code, kind, playing }: { code: string; kind: ReelKind; 
     );
   return (
     <div className="tv-reel">
-      <video ref={ref} src={src} playsInline loop onError={() => setSrc(null)} />
+      <video
+        ref={ref}
+        src={src}
+        playsInline
+        loop={mode === "watch"}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => setIsPlaying(false)}
+        onError={() => setSrc(null)}
+      />
       {muted && (
         <button
           className="btn small unmute"
@@ -74,6 +108,14 @@ export function TvReel({ code, kind, playing }: { code: string; kind: ReelKind; 
           🔇 click for sound
         </button>
       )}
+      <div className="reel-controls">
+        {mode === "reveal" && (
+          <button className="btn small" onClick={togglePlay}>
+            {isPlaying ? "⏸ pause" : "▶ watch the whole reel"}
+          </button>
+        )}
+        <VolumeSlider which="reel" label="🎬 reel" />
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { TimerBar } from "../components/Timer.tsx";
 import { TvReel } from "./TvReel.tsx";
 import { useEffect } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
-import { VolumeControls } from "./VolumeControls.tsx";
+import { MusicVolume } from "./VolumeControls.tsx";
 import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
@@ -67,9 +67,10 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   return (
     <main className="tv tv-round">
       <section className="tv-stage">
-        <TvReel key={r.code} code={r.code} kind={r.kind} playing={v.phase === "watch"} />
+        <TvReel key={r.code} code={r.code} kind={r.kind} mode={v.phase === "watch" ? "watch" : v.phase === "guess" ? "vote" : "reveal"} />
       </section>
 
+      <MusicVolume />
       <section className="tv-side">
         <div className="round-head">
           <span>
@@ -134,8 +135,6 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
             </button>
           </>
         )}
-
-        <VolumeControls />
 
         <div className="hostbar">
           {v.phase !== "reveal" && (
