@@ -71,6 +71,24 @@ describe("membership", () => {
     lobby.addPlayer(P("p1"), t);
     expect(lobby.players.get("p1")!.connected).toBe(true);
   });
+  it("a phone that's asleep when the host presses start keeps its seat and can rejoin", () => {
+    lobby.addPlayer(P("p0"), t);
+    lobby.addPlayer(P("p1"), t);
+    lobby.addPlayer(P("p2"), t);
+    lobby.setConnected("p2", false); // locked phone
+    lobby.start(TV, t);
+    expect(lobby.players.has("p2")).toBe(true);
+    expect(lobby.addPlayer(P("p2"), t)).toBe("p2");
+    expect(lobby.players.get("p2")!.connected).toBe(true);
+  });
+  it("a refreshed phone reporting 0 reels on rejoin doesn't wipe its count", () => {
+    lobby.addPlayer(P("p0", 80), t);
+    lobby.setConnected("p0", false);
+    lobby.addPlayer(P("p0", 0), t);
+    expect(lobby.players.get("p0")!.poolCount).toBe(80);
+    lobby.setPoolCount("p0", 0); // the explicit event still can
+    expect(lobby.players.get("p0")!.poolCount).toBe(0);
+  });
   it("blocks new players mid-game but lets existing ones reconnect", () => {
     lobby.addPlayer(P("p0"), t);
     lobby.addPlayer(P("p1"), t);
@@ -146,6 +164,17 @@ describe("rounds", () => {
     expect(lobby.roundIndex).toBe(1);
   });
 
+  it("the TV only gets a vote count, never who has voted (owners never vote)", () => {
+    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
+    advance();
+    const owner = lobby.rounds[0].ownerIds[0];
+    const voter = ["p0", "p1", "p2"].find((p) => p !== owner)!;
+    lobby.vote(voter, owner, t);
+    const r = lobby.view(TV, t).round!;
+    expect(r.votedCount).toBe(1);
+    expect(JSON.stringify(r)).not.toContain(voter);
+  });
+
   it("does not leak the owner before reveal", () => {
     toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
     const owner = lobby.rounds[0].ownerIds[0];
@@ -179,8 +208,11 @@ describe("rounds", () => {
     expect(lobby.phase).toBe("results");
     lobby.backToLobby(TV);
     expect(lobby.phase).toBe("lobby");
+    expect(lobby.rounds).toHaveLength(0); // no stale reels to look up
+    const g = lobby.gameId;
     lobby.start(TV, t);
     expect(lobby.phase).toBe("reroll");
+    expect(lobby.gameId).toBe(g + 1);
   });
 
   it("host skip moves on without scoring", () => {

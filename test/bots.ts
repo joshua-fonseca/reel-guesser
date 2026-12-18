@@ -77,6 +77,24 @@ if (mode === "join") {
   assert(!!aliveCode, "server survives malformed messages");
   alive.s.close();
 
+  // Hosting again from the same socket replaces its empty lobby instead of piling up.
+  const spammer = await makeBot(96, []);
+  const hostOnce = (s: Socket) =>
+    new Promise<string>((res) => s.emit("host", { screenId: `spam-${Math.random().toString(36).slice(2, 12)}` }, (r: any) => res(r.ok ? r.code : "ERR:" + r.error)));
+  const first = await hostOnce(spammer.s);
+  for (let i = 0; i < 5; i++) await hostOnce(spammer.s);
+  const gone = await new Promise<string>((res) =>
+    extra.s.emit("join", { code: first, playerId: "spam-check-secret", name: "Check", avatar: "x", poolCount: 5 }, (r: any) => res(r.ok ? "exists" : r.error)));
+  assert(/No lobby/.test(gone), "re-hosting replaces the socket's previous empty lobby");
+  // …and one network can only keep a few live lobbies open (TV + spammer = 2 so far, cap is 3).
+  const more: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const b = await makeBot(90 + i, []);
+    more.push(await hostOnce(b.s));
+  }
+  assert(more.some((c) => c.startsWith("ERR:Too many")), "per-network live lobby cap: " + more.join(", "));
+  spammer.s.close();
+
   // A player's public id can't be used to take over their seat.
   const victim = host.v!.players[3];
   const thief = await makeBot(97, []);

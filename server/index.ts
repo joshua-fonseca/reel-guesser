@@ -12,6 +12,8 @@ import { prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_LOBBIES = 200;
+const MAX_LIVE_LOBBIES_PER_IP = 3; // a TV per IP is normal; 3 leaves room for a refresh or two
+const EMPTY_LOBBY_TTL_MS = 2 * 60_000; // no players and the TV gone → removed after this
 const VIDEO_WAIT_MS = 15_000; // longest a round's watch clock waits for its video
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -31,10 +33,26 @@ function lanUrls(): string[] {
   return out;
 }
 
-/** Only reels that are actually in a running game may be looked up (no free yt-dlp for strangers). */
+/** Only reels in a round that's being played may be looked up (no free yt-dlp for strangers). */
 function inActiveGame(code: string): boolean {
-  for (const l of lobbies.values()) if (l.rounds.some((r) => r.code === code)) return true;
+  for (const l of lobbies.values())
+    if ((l.phase === "watch" || l.phase === "guess" || l.phase === "reveal") && l.rounds.some((r) => r.code === code)) return true;
   return false;
+}
+
+/** Who created each lobby. Behind the Cloudflare tunnel every socket looks like 127.0.0.1, so prefer its header. */
+const creatorIp = new WeakMap<Lobby, string>();
+function clientIp(socket: Socket): string {
+  const cf = socket.handshake.headers["cf-connecting-ip"];
+  return (typeof cf === "string" && cf) || socket.handshake.address;
+}
+/** A lobby is "live" while its TV is connected or anyone has joined it. */
+const isLive = (l: Lobby) => l.screenConnected || l.players.size > 0;
+
+function removeLobby(code: string): void {
+  clearTimeout(timers.get(code));
+  timers.delete(code);
+  lobbies.delete(code);
 }
 
 app.get("/api/info", (_req, res) => res.json({ urls: lanUrls(), publicUrl: process.env.PUBLIC_URL ?? null, video: videoResolverAvailable() }));
@@ -94,13 +112,14 @@ function socketsOf(code: string, playerId: string): Socket[] {
  * Before a round's watch clock starts, make sure its video is ready so the TV can
  * autoplay it from the first second. Gives up after VIDEO_WAIT_MS and falls back to the embed.
  */
-const holding = new WeakMap<Lobby, number>(); // round index we're already waiting on
+const holding = new WeakMap<Lobby, string>(); // "gameId:roundIndex" we're already waiting on
 
 function holdForVideo(lobby: Lobby): void {
   const idx = lobby.roundIndex;
   const code = lobby.rounds[idx]?.code;
-  if (!code || holding.get(lobby) === idx) return;
-  holding.set(lobby, idx);
+  const key = `${lobby.gameId}:${idx}`;
+  if (!code || holding.get(lobby) === key) return;
+  holding.set(lobby, key);
   const timeout = new Promise((r) => setTimeout(r, VIDEO_WAIT_MS));
   Promise.race([resolveVideo(code), timeout])
     .catch(() => {})
@@ -184,11 +203,19 @@ io.on("connection", (socket) => {
     try {
       if (!isObj(p) || typeof p.screenId !== "string" || p.screenId.length < 8 || p.screenId.length > 128)
         throw new GameError("Bad screen id");
-      if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
+      // Hosting again from the same TV replaces its previous lobby if nobody joined it.
+      const prev = seat();
+      const prevLobby = prev ? lobbies.get(prev.code) : undefined;
       leaveCurrent();
+      if (prevLobby && prevLobby.hostId === prev!.playerId && prevLobby.players.size === 0) removeLobby(prevLobby.code);
+      const ip = clientIp(socket);
+      const mine = [...lobbies.values()].filter((l) => creatorIp.get(l) === ip && isLive(l)).length;
+      if (mine >= MAX_LIVE_LOBBIES_PER_IP) throw new GameError("Too many lobbies open from this network. Close one first.");
+      if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
       const code = newCode();
       const lobby = new Lobby(code, p.screenId, Date.now());
       lobby.holdForVideo = videoResolverAvailable() !== false;
+      creatorIp.set(lobby, ip);
       lobbies.set(code, lobby);
       seats.set(socket.id, { code, playerId: p.screenId });
       socket.join(code);
@@ -261,17 +288,15 @@ io.on("connection", (socket) => {
   socket.on("disconnect", leaveCurrent);
 });
 
-// Sweep lobbies nobody has touched for 30 min with nobody connected.
+// Sweep: lobbies nobody joined whose TV left go after 2 min; any lobby with nobody
+// connected goes after 30 min.
 setInterval(() => {
   const now = Date.now();
   for (const [code, l] of lobbies) {
-    if (l.connectedCount === 0 && now - l.lastActive > 30 * 60_000) {
-      clearTimeout(timers.get(code));
-      timers.delete(code);
-      lobbies.delete(code);
-    }
+    const idle = now - l.lastActive;
+    if ((!isLive(l) && idle > EMPTY_LOBBY_TTL_MS) || (l.connectedCount === 0 && idle > 30 * 60_000)) removeLobby(code);
   }
-}, 60_000).unref();
+}, 30_000).unref();
 
 http.listen(PORT, "0.0.0.0", () => {
   console.log(`\n  Reel Guesser running on port ${PORT}`);

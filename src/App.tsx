@@ -20,10 +20,11 @@ export function App() {
     document.documentElement.classList.toggle("tv-mode", tv);
   }, [tv]);
 
+  registerPoolCount(() => pool.length); // current before the socket's auto-rejoin can read it
+  // Re-send whenever the import changes or we (re)join a lobby, so a refresh never leaves the server at 0.
   useEffect(() => {
-    registerPoolCount(() => pool.length);
     if (view?.role === "player") socket.emit("poolCount", pool.length);
-  }, [pool.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pool.length, view?.code, view?.role]);
 
   const onImport = (l: LikedReel[], o: ImportOpts) => {
     setLikesState(l);

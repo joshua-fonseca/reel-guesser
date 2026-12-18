@@ -226,3 +226,5 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .tv .owners { display: flex; gap: 2.5rem; margin: .2rem 0 .6rem; }
 .tv .owner { font-size: 1.6rem; }
 .tv .av.big { font-size: 4rem; }
+.vote-count { display: flex; align-items: baseline; gap: .5rem; }
+.vote-count b { font-size: 3rem; font-weight: 300; font-variant-numeric: tabular-nums; }

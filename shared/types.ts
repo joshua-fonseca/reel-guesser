@@ -58,7 +58,7 @@ export interface RoundView {
   kind: ReelKind;
   creator?: string;
   isYours: boolean; // you are (one of) the owners → you sit this one out
-  votedIds: string[]; // who has voted so far (not what)
+  votedCount: number; // how many have voted. Not WHO: owners never vote, so a list would give the answer away
   myVote: string | null;
   // Only filled in during "reveal" so nobody can peek at the answer over the network:
   ownerIds?: string[];

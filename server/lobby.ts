@@ -127,6 +127,8 @@ export class Lobby {
   /** When true, each round's watch phase waits for startWatch() (the server resolving the video). */
   holdForVideo = false;
   waitingForVideo = false;
+  /** Bumped on every start, so per-round bookkeeping from an earlier game never carries over. */
+  gameId = 0;
 
   constructor(public code: string, screenId: string, now: number) {
     this.hostId = screenId;
@@ -149,7 +151,10 @@ export class Lobby {
       existing.connected = true;
       if (name && !this.nameTaken(name, existing.id)) existing.name = name;
       existing.avatar = cleanAvatar(p.avatar) || existing.avatar;
-      if ((this.phase === "lobby" || this.phase === "results") && typeof p.poolCount === "number") existing.poolCount = Math.max(0, p.poolCount | 0);
+      // A just-refreshed page may report 0 before it has loaded its likes; only the explicit
+      // poolCount event can lower the count.
+      if ((this.phase === "lobby" || this.phase === "results") && typeof p.poolCount === "number" && p.poolCount > 0)
+        existing.poolCount = p.poolCount | 0;
       return existing.id;
     }
     if (this.phase !== "lobby" && this.phase !== "results") throw new GameError("Game already in progress");
@@ -218,8 +223,8 @@ export class Lobby {
   start(by: string, now: number): void {
     this.requireHost(by);
     if (this.phase !== "lobby" && this.phase !== "results") throw new GameError("Already started");
-    // Drop anyone who left while sitting in results/lobby.
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
+    // Players whose phones are asleep (socket dropped) keep their seat and can rejoin
+    // mid-game. Only an explicit "leave" or a kick removes someone.
     if (this.players.size < MIN_PLAYERS) throw new GameError(`Need at least ${MIN_PLAYERS} players`);
     const notReady = [...this.players.values()].filter((p) => p.poolCount === 0).map((p) => p.name);
     if (notReady.length) throw new GameError(`Waiting on imports from: ${notReady.join(", ")}`);
@@ -230,6 +235,7 @@ export class Lobby {
     }
     this.rounds = [];
     this.roundIndex = -1;
+    this.gameId++;
     this.notice = undefined;
     this.phase = "reroll";
     this.deadline = now + this.settings.rerollSeconds * 1000;
@@ -260,6 +266,7 @@ export class Lobby {
     if (this.phase === "lobby") return;
     this.phase = "results";
     this.deadline = null;
+    this.waitingForVideo = false;
   }
 
   backToLobby(by: string): void {
@@ -267,7 +274,8 @@ export class Lobby {
     if (this.phase !== "results") return;
     this.phase = "lobby";
     this.deadline = null;
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
+    this.rounds = []; // nothing left to look up videos for
+    this.roundIndex = -1;
   }
 
   // ---------- player actions ----------
@@ -422,7 +430,7 @@ export class Lobby {
             kind: round.kind,
             creator: round.creator,
             isYours: round.ownerIds.includes(forId),
-            votedIds: [...this.votes.keys()],
+            votedCount: this.votes.size,
             myVote: this.votes.get(forId)?.target ?? null,
             ...(this.phase === "reveal"
               ? {

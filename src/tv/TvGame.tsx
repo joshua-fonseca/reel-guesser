@@ -83,15 +83,10 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
           <>
             <h1>vote now!</h1>
             <TimerBar deadline={v.deadline} offset={offset} label="on your phones" />
-            <ul className="avatar-row small">
-              {v.players.map((p) => (
-                <li key={p.id} className={r.votedIds.includes(p.id) ? "" : "dim"}>
-                  <span className="av">{p.avatar}</span>
-                  <small>{p.name}</small>
-                </li>
-              ))}
-            </ul>
-            <small>{r.votedIds.length} voted</small>
+            {/* Just a count: showing WHO hasn't voted would point at the owner, who never votes. */}
+            <div className="vote-count">
+              <b>{r.votedCount}</b> <small>voted</small>
+            </div>
           </>
         )}
 
