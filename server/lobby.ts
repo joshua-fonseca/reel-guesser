@@ -21,7 +21,8 @@ export function makeCode(rand = Math.random): string {
 }
 
 interface Player {
-  id: string;
+  id: string; // public: sent to every client, used for votes and display
+  secret: string; // private: only this player's device knows it; proves who you are on (re)join
   name: string;
   avatar: string;
   connected: boolean;
@@ -123,6 +124,9 @@ export class Lobby {
   gains: Record<string, number> = {};
   notice?: string;
   lastActive: number;
+  /** When true, each round's watch phase waits for startWatch() (the server resolving the video). */
+  holdForVideo = false;
+  waitingForVideo = false;
 
   constructor(public code: string, screenId: string, now: number) {
     this.hostId = screenId;
@@ -131,26 +135,34 @@ export class Lobby {
 
   // ---------- membership ----------
 
-  addPlayer(p: { id: string; name?: string; avatar?: string; poolCount?: number }, now: number): void {
-    if (p.id === this.hostId) throw new GameError("This device is the TV for this lobby");
-    const existing = this.players.get(p.id);
+  /**
+   * Join or rejoin. Players are recognised by their device's `secret`, which is never
+   * broadcast, so knowing someone's public id isn't enough to take over their seat.
+   * Returns the player's public id.
+   */
+  addPlayer(p: { secret: string; publicId?: string; name?: string; avatar?: string; poolCount?: number }, now: number): string {
+    if (typeof p.secret !== "string" || p.secret.length < 8 || p.secret.length > 128) throw new GameError("Bad device id");
+    if (p.secret === this.hostId) throw new GameError("This device is the TV for this lobby");
+    const existing = this.playerBySecret(p.secret);
     const name = cleanName(p.name);
     if (existing) {
       existing.connected = true;
-      existing.name = name || existing.name;
-      existing.avatar = p.avatar || existing.avatar;
-      if ((this.phase === "lobby" || this.phase === "results") && typeof p.poolCount === "number") existing.poolCount = p.poolCount;
-      return;
+      if (name && !this.nameTaken(name, existing.id)) existing.name = name;
+      existing.avatar = cleanAvatar(p.avatar) || existing.avatar;
+      if ((this.phase === "lobby" || this.phase === "results") && typeof p.poolCount === "number") existing.poolCount = Math.max(0, p.poolCount | 0);
+      return existing.id;
     }
     if (this.phase !== "lobby" && this.phase !== "results") throw new GameError("Game already in progress");
     if (this.players.size >= MAX_PLAYERS) throw new GameError(`Lobby is full (${MAX_PLAYERS} max)`);
     if (!name) throw new GameError("Pick a name");
-    if ([...this.players.values()].some((o) => o.name.toLowerCase() === name.toLowerCase()))
-      throw new GameError("Someone already has that name");
-    this.players.set(p.id, {
-      id: p.id,
+    if (this.nameTaken(name)) throw new GameError("Someone already has that name");
+    let id = p.publicId ?? randomId();
+    while (this.players.has(id)) id = randomId();
+    this.players.set(id, {
+      id,
+      secret: p.secret,
       name,
-      avatar: p.avatar || "🙂",
+      avatar: cleanAvatar(p.avatar) || "🙂",
       connected: true,
       poolCount: Math.max(0, (p.poolCount ?? 0) | 0),
       picks: [],
@@ -158,6 +170,15 @@ export class Lobby {
       streak: 0,
       joinedAt: now,
     });
+    return id;
+  }
+
+  playerBySecret(secret: string): Player | undefined {
+    for (const p of this.players.values()) if (p.secret === secret) return p;
+  }
+
+  private nameTaken(name: string, except?: string): boolean {
+    return [...this.players.values()].some((o) => o.id !== except && o.name.toLowerCase() === name.toLowerCase());
   }
 
   /** Voluntary leave (or kick). Mid-game we keep their seat so their reels still count. */
@@ -330,7 +351,22 @@ export class Lobby {
       return;
     }
     this.phase = "watch";
+    if (this.holdForVideo) {
+      // The server is fetching this reel's video; the watch clock starts once it's ready.
+      this.waitingForVideo = true;
+      this.deadline = null;
+    } else {
+      this.waitingForVideo = false;
+      this.deadline = now + this.settings.watchSeconds * 1000;
+    }
+  }
+
+  /** Start the watch timer for `roundIndex` once its video is ready (or the wait timed out). */
+  startWatch(roundIndex: number, now: number): boolean {
+    if (this.phase !== "watch" || !this.waitingForVideo || roundIndex !== this.roundIndex) return false;
+    this.waitingForVideo = false;
     this.deadline = now + this.settings.watchSeconds * 1000;
+    return true;
   }
 
   private toReveal(now: number): void {
@@ -399,6 +435,14 @@ export class Lobby {
         : null,
     };
   }
+}
+
+function randomId(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function cleanAvatar(a: unknown): string {
+  return typeof a === "string" ? [...a].slice(0, 4).join("") : "";
 }
 
 function cleanName(n: unknown): string {

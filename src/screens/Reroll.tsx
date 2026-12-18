@@ -5,34 +5,10 @@ import { getPickState, setPickState, type PickState } from "../lib/storage.ts";
 import { Thumb } from "../components/Thumb.tsx";
 import { TimerBar } from "../components/Timer.tsx";
 import type { LobbyView } from "../../shared/types.ts";
-
-function shuffle<T>(a: T[]): T[] {
-  const b = a.slice();
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
-  }
-  return b;
-}
+import { dealHand, rerollHand } from "../lib/hand.ts";
 
 function draw(key: string, pool: LikedReel[], n: number): PickState {
-  const s = shuffle(pool);
-  return { key, picks: s.slice(0, n), reserve: s.slice(n) };
-}
-
-/**
- * Swap the whole hand for the next n unseen reels. Once the pool is used up,
- * everything except the current hand is reshuffled back in, so rerolls never run out.
- */
-function rerollAll(s: PickState, pool: LikedReel[], n: number): PickState {
-  let reserve = s.reserve;
-  if (reserve.length < n) {
-    const current = new Set(s.picks.map((p) => p.code));
-    const unseen = new Set(reserve.map((p) => p.code));
-    reserve = [...reserve, ...shuffle(pool.filter((p) => !current.has(p.code) && !unseen.has(p.code)))];
-  }
-  const picks = reserve.slice(0, n);
-  return { ...s, picks, reserve: [...reserve.slice(n)] };
+  return { key, ...dealHand(pool, n) };
 }
 
 const send = (picks: LikedReel[]) => socket.emit("picks", picks.map((p) => ({ code: p.code, kind: p.kind, creator: p.creator })));
@@ -74,7 +50,7 @@ export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool
         <button
           className="btn primary wide"
           onClick={() => {
-            setState((s) => rerollAll(s, pool, n));
+            setState((s) => ({ ...s, ...rerollHand(s, pool, n) }));
             setRolls((x) => x + 1);
           }}
         >

@@ -70,7 +70,11 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
         {v.phase === "watch" && (
           <>
             <h1>who liked this?</h1>
-            <TimerBar deadline={v.deadline} offset={offset} label="watch closely" />
+            {v.deadline === null ? (
+              <p className="hint">getting the reel ready…</p>
+            ) : (
+              <TimerBar deadline={v.deadline} offset={offset} label="watch closely" />
+            )}
             <p className="hint">voting opens on your phones when the timer runs out.</p>
           </>
         )}

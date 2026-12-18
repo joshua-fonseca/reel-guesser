@@ -3,8 +3,9 @@ import { Lobby, buildRounds, makeCode, CODE_ALPHABET, GameError, scoreFor } from
 import { MAX_PLAYERS, type Reel } from "../shared/types.ts";
 
 const reels = (prefix: string, n: number): Reel[] => Array.from({ length: n }, (_, i) => ({ code: `${prefix}code${i}`, kind: "reel" }));
-const P = (id: string, poolCount = 50) => ({ id, name: id, avatar: "😀", poolCount });
-const TV = "screen";
+// Tests pin the public id so they can refer to players as "p0", "p1"…; the secret is what a device sends.
+const P = (id: string, poolCount = 50) => ({ secret: `device-secret-${id}`, publicId: id, name: id, avatar: "😀", poolCount });
+const TV = "tv-screen-id";
 
 let t = 1_000_000;
 let lobby: Lobby;
@@ -44,7 +45,24 @@ describe("membership", () => {
     expect(lobby.view("p0", t).role).toBe("player");
   });
   it("the TV's id can't join as a player", () => {
-    expect(() => lobby.addPlayer(P(TV), t)).toThrow(/TV/);
+    expect(() => lobby.addPlayer({ secret: TV, name: "sneaky" }, t)).toThrow(/TV/);
+  });
+  it("rejoin needs the private secret: a public id can't take over a seat", () => {
+    const bob = lobby.addPlayer({ secret: "bobs-phone-secret", name: "Bob", avatar: "🐸" }, t);
+    // Every client sees `bob` (the public id) in the player list. Try using it as a secret:
+    const hijack = lobby.addPlayer({ secret: bob, name: "Mallory" }, t);
+    expect(hijack).not.toBe(bob);
+    expect(lobby.players.get(bob)!.name).toBe("Bob");
+    // Secrets never leave the server
+    expect(JSON.stringify(lobby.view(hijack, t))).not.toContain("bobs-phone-secret");
+    // The real device gets its seat back
+    lobby.setConnected(bob, false);
+    expect(lobby.addPlayer({ secret: "bobs-phone-secret", name: "Bob" }, t)).toBe(bob);
+    expect(lobby.players.get(bob)!.connected).toBe(true);
+  });
+  it("rejects short or missing device secrets", () => {
+    expect(() => lobby.addPlayer({ secret: "x", name: "Short" }, t)).toThrow(GameError);
+    expect(() => lobby.addPlayer({ secret: undefined as any, name: "None" }, t)).toThrow(GameError);
   });
   it("rejects duplicate names and allows rejoin by id", () => {
     lobby.addPlayer(P("p1"), t);
@@ -170,6 +188,29 @@ describe("rounds", () => {
     lobby.skip(TV, t);
     expect(lobby.roundIndex).toBe(1);
     expect(lobby.phase).toBe("watch");
+  });
+});
+
+describe("waiting for the video before the watch clock starts", () => {
+  beforeEach(() => setup(3));
+  it("holds round 1 until startWatch, ignores stale round indexes", () => {
+    lobby.holdForVideo = true;
+    toGame({ p0: reels("a", 2), p1: [], p2: [] });
+    expect(lobby.phase).toBe("watch");
+    expect(lobby.deadline).toBeNull();
+    expect(lobby.tick(t + 60_000)).toBe(false);
+    expect(lobby.startWatch(5, t)).toBe(false);
+    expect(lobby.startWatch(0, t)).toBe(true);
+    expect(lobby.deadline).toBe(t + 10_000);
+    expect(lobby.startWatch(0, t)).toBe(false); // only once
+  });
+  it("skipping while waiting moves to the next round, which waits too", () => {
+    lobby.holdForVideo = true;
+    toGame({ p0: reels("a", 2), p1: [], p2: [] });
+    lobby.skip(TV, t);
+    expect(lobby.roundIndex).toBe(1);
+    expect(lobby.waitingForVideo).toBe(true);
+    expect(lobby.startWatch(0, t)).toBe(false);
   });
 });
 

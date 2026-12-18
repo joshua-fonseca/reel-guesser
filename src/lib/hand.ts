@@ -1,0 +1,41 @@
+// Dealing and rerolling a player's hand of reels during the reroll phase.
+
+export interface Hand<T extends { code: string }> {
+  picks: T[]; // what goes into the game
+  reserve: T[]; // reels not dealt yet in this cycle, in deal order
+}
+
+export function shuffle<T>(a: T[], rand = Math.random): T[] {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+export function dealHand<T extends { code: string }>(pool: T[], n: number, rand = Math.random): Hand<T> {
+  const s = shuffle(pool, rand);
+  return { picks: s.slice(0, n), reserve: s.slice(n) };
+}
+
+/**
+ * Swap the whole hand for reels you haven't been dealt yet. Once the pool runs out,
+ * everything except the current hand is reshuffled back in. The new hand is always
+ * min(n, pool size) reels, with no duplicates, so rerolling never shrinks it.
+ */
+export function rerollHand<T extends { code: string }>(hand: Hand<T>, pool: T[], n: number, rand = Math.random): Hand<T> {
+  const size = Math.min(n, pool.length);
+  const reserve = hand.reserve.slice();
+  if (reserve.length < size) {
+    const seen = new Set([...reserve, ...hand.picks].map((r) => r.code));
+    reserve.push(...shuffle(pool.filter((r) => !seen.has(r.code)), rand));
+  }
+  const picks = reserve.splice(0, size);
+  if (picks.length < size) {
+    // Small pool: not enough unseen reels, so top up with some of the old hand.
+    const taken = new Set(picks.map((r) => r.code));
+    picks.push(...shuffle(hand.picks.filter((r) => !taken.has(r.code)), rand).slice(0, size - picks.length));
+  }
+  return { picks, reserve };
+}

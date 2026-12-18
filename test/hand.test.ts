@@ -1,0 +1,41 @@
+import { describe, it, expect } from "vitest";
+import { dealHand, rerollHand } from "../src/lib/hand.ts";
+
+const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ code: `r${i}` }));
+const unique = (a: { code: string }[]) => new Set(a.map((r) => r.code)).size === a.length;
+
+describe("rerollHand", () => {
+  it("never shrinks the hand when the pool is less than 2× the hand size", () => {
+    const p = pool(15);
+    let h = dealHand(p, 10);
+    for (let i = 0; i < 20; i++) {
+      h = rerollHand(h, p, 10);
+      expect(h.picks).toHaveLength(10);
+      expect(unique(h.picks)).toBe(true);
+    }
+  });
+
+  it("deals unseen reels until the pool is used up", () => {
+    const p = pool(100);
+    let h = dealHand(p, 10);
+    const seen = new Set(h.picks.map((r) => r.code));
+    for (let i = 0; i < 9; i++) {
+      h = rerollHand(h, p, 10);
+      for (const r of h.picks) {
+        expect(seen.has(r.code)).toBe(false);
+        seen.add(r.code);
+      }
+    }
+    expect(seen.size).toBe(100);
+    h = rerollHand(h, p, 10); // pool exhausted → reshuffled, still a full hand
+    expect(h.picks).toHaveLength(10);
+    expect(unique(h.picks)).toBe(true);
+  });
+
+  it("a pool smaller than the hand gives a hand of the whole pool", () => {
+    const p = pool(6);
+    const h = rerollHand(dealHand(p, 10), p, 10);
+    expect(h.picks).toHaveLength(6);
+    expect(unique(h.picks)).toBe(true);
+  });
+});

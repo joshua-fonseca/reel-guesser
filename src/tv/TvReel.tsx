@@ -15,7 +15,7 @@ export function TvReel({ code, kind }: { code: string; kind: ReelKind }) {
   useEffect(() => {
     let live = true;
     const ctl = new AbortController();
-    const timeout = setTimeout(() => ctl.abort(), 8000);
+    const timeout = setTimeout(() => ctl.abort(), 30_000); // longer than the server's yt-dlp timeout
     fetch(`/api/video/${code}`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((j) => live && setSrc(j.url ?? null))

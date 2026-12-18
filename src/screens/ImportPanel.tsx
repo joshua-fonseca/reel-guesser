@@ -47,7 +47,8 @@ export function ImportPanel({
     onChange(likes, next);
   };
 
-  const newest = likes.length ? new Date(Math.max(...likes.map((l) => l.ts)) * 1000) : null;
+  // reduce, not Math.max(...): spreading tens of thousands of likes overflows the argument limit on Safari
+  const newest = likes.length ? new Date(likes.reduce((m, l) => Math.max(m, l.ts), 0) * 1000) : null;
 
   return (
     <section className="card">

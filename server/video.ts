@@ -7,6 +7,9 @@ import { execFile } from "node:child_process";
 
 const BIN = process.env.YTDLP || "yt-dlp";
 const TTL_MS = 60 * 60_000; // CDN links expire; re-resolve after an hour
+const FAIL_TTL_MS = 30_000; // a failed lookup (timeout, rate limit) is retried soon, not an hour later
+const MAX_CONCURRENT = 2; // yt-dlp runs at once
+const MAX_CACHE = 500;
 const CODE_RE = /^[A-Za-z0-9_-]{5,64}$/;
 
 let available: boolean | null = null; // unknown until first try
@@ -15,6 +18,20 @@ const inflight = new Map<string, Promise<string | null>>();
 
 export function videoResolverAvailable(): boolean | null {
   return available;
+}
+
+let running = 0;
+const queue: (() => void)[] = [];
+
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (running >= MAX_CONCURRENT) await new Promise<void>((r) => queue.push(r));
+  running++;
+  try {
+    return await fn();
+  } finally {
+    running--;
+    queue.shift()?.();
+  }
 }
 
 function run(code: string): Promise<string | null> {
@@ -39,18 +56,20 @@ function run(code: string): Promise<string | null> {
 export async function resolveVideo(code: string): Promise<string | null> {
   if (!CODE_RE.test(code) || available === false) return null;
   const hit = cache.get(code);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.url;
+  if (hit && Date.now() - hit.at < (hit.url ? TTL_MS : FAIL_TTL_MS)) return hit.url;
   let p = inflight.get(code);
   if (!p) {
-    p = run(code).finally(() => inflight.delete(code));
+    p = limited(() => run(code)).finally(() => inflight.delete(code));
     inflight.set(code, p);
   }
   const url = await p;
+  cache.delete(code); // re-insert so Map order = age, oldest first
   cache.set(code, { url, at: Date.now() });
+  while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
   return url;
 }
 
 /** Warm the cache for upcoming rounds so the TV doesn't wait. */
 export function prefetch(codes: string[]): void {
-  for (const c of codes) if (!cache.has(c) && !inflight.has(c)) resolveVideo(c).catch(() => {});
+  for (const c of codes) if (!inflight.has(c)) resolveVideo(c).catch(() => {});
 }

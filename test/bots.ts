@@ -8,14 +8,15 @@ const [url = "http://localhost:3000", mode = "e2e", codeArg, nArg] = process.arg
 const NAMES = ["Alex", "Sam", "Jo", "Riley", "Casey", "Drew", "Max", "Taylor", "Jordan", "Quinn", "Avery", "Skyler", "Rowan", "Reese", "Parker", "Emery", "Kai", "Sage", "Remy", "Blake"];
 const AV = ["😎", "🤠", "👽", "🤖", "👻", "🐸", "🐼", "🦊", "🐵", "🐙", "🦄", "🐱", "🐶", "🐧", "🦖", "🍕", "🌮", "🍩", "🔥", "💀"];
 
-interface Bot { id: string; s: Socket; v?: LobbyView; picksSent?: string }
+interface Bot { secret: string; id: string; s: Socket; v?: LobbyView; picksSent?: string }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function makeBot(i: number, shared: string[]): Promise<Bot> {
   const s = io(url, { transports: ["websocket"], forceNew: true });
-  const bot: Bot = { id: `bot-${i}-${Math.random().toString(36).slice(2, 7)}`, s };
+  const bot: Bot = { secret: `bot-${i}-${Math.random().toString(36).slice(2, 12)}`, id: "", s };
   s.on("state", (v: LobbyView) => {
     bot.v = v;
+    bot.id = v.you; // public id assigned by the server
     if (v.phase === "reroll" && bot.picksSent !== `${v.deadline}`) {
       bot.picksSent = `${v.deadline}`;
       const n = v.settings.reelsPerPlayer;
@@ -33,7 +34,7 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
 
 const join = (b: Bot, code: string, i: number) =>
   new Promise<void>((res, rej) =>
-    b.s.emit("join", { code, playerId: b.id, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => (r.ok ? res() : rej(new Error(r.error)))),
+    b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => (r.ok ? res() : rej(new Error(r.error)))),
   );
 
 function assert(c: unknown, msg: string) {
@@ -52,7 +53,7 @@ if (mode === "join") {
     if (v.phase === "reveal") setTimeout(() => host.s.emit("next"), 300);
   });
   const code: string = await new Promise((res, rej) =>
-    host.s.emit("host", { screenId: host.id }, (r: any) => (r.ok ? res(r.code) : rej(new Error(r.error)))));
+    host.s.emit("host", { screenId: host.secret }, (r: any) => (r.ok ? res(r.code) : rej(new Error(r.error)))));
   assert(/^[A-Z2-9]{6}$/.test(code), `lobby created ${code}`);
   await sleep(100);
   assert(host.v!.role === "screen" && host.v!.players.length === 0, "TV is the host, not a player");
@@ -61,8 +62,28 @@ if (mode === "join") {
   await sleep(200);
   assert(host.v!.players.length === 20, "20 players joined");
   const extra = await makeBot(99, []);
-  const err = await new Promise<string>((res) => extra.s.emit("join", { code, playerId: "x", name: "Extra", avatar: "x", poolCount: 5 }, (r: any) => res(r.ok ? "" : r.error)));
+  const err = await new Promise<string>((res) => extra.s.emit("join", { code, playerId: "extra-device-secret", name: "Extra", avatar: "x", poolCount: 5 }, (r: any) => res(r.ok ? "" : r.error)));
   assert(/full/.test(err), "21st player rejected: " + err);
+  // Malformed messages must not crash the server.
+  extra.s.emit("join", { code: "NOPE00" }); // no ack callback
+  extra.s.emit("join", null);
+  extra.s.emit("host", null);
+  extra.s.emit("host", { screenId: "x" });
+  (extra.s as any).emit("settings", "garbage");
+  (extra.s as any).emit("picks", { not: "an array" });
+  await sleep(300);
+  const alive = await makeBot(98, []);
+  const aliveCode: string = await new Promise((res) => alive.s.emit("host", { screenId: alive.secret }, (r: any) => res(r.ok ? r.code : "")));
+  assert(!!aliveCode, "server survives malformed messages");
+  alive.s.close();
+
+  // A player's public id can't be used to take over their seat.
+  const victim = host.v!.players[3];
+  const thief = await makeBot(97, []);
+  const stolen = await new Promise<string>((res) =>
+    thief.s.emit("join", { code, playerId: victim.id, name: "Thief", avatar: "x", poolCount: 5 }, (r: any) => res(r.ok ? "joined" : r.error)));
+  assert(stolen !== "joined" || thief.v?.you !== victim.id, "can't hijack a seat with a public id: " + stolen);
+  thief.s.close();
   extra.s.close();
 
   host.s.emit("settings", { reelsPerPlayer: 10, rerollSeconds: 15, watchSeconds: 3, guessSeconds: 5, maxRounds: 6 });
@@ -85,7 +106,7 @@ if (mode === "join") {
   await sleep(200);
   assert(host.v!.players.find((p) => p.id === bots[5].id)!.connected === false, "disconnect detected");
   const re = await makeBot(5, []);
-  re.id = bots[5].id;
+  re.secret = bots[5].secret;
   await join(re, code, 5);
   bots[5] = re;
   await sleep(200);

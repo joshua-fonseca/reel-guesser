@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "serve": "tsx server/index.ts",
     "bots": "tsx test/bots.ts",
-    "fixtures": "tsx test/makeFixtures.ts"
+    "fixtures": "tsx test/makeFixtures.ts",
+    "tunnel": "vite build && tsx scripts/tunnel.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

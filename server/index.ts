@@ -11,8 +11,15 @@ import type { ClientToServer, ServerToClient } from "../shared/types.ts";
 import { prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
+const MAX_LOBBIES = 200;
+const VIDEO_WAIT_MS = 15_000; // longest a round's watch clock waits for its video
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
+
+const lobbies = new Map<string, Lobby>();
+const timers = new Map<string, NodeJS.Timeout>();
+/** socket.id → where that socket sits. playerId is the public id (or the TV's screen id). */
+const seats = new Map<string, { code: string; playerId: string }>();
 
 const app = express();
 
@@ -23,15 +30,26 @@ function lanUrls(): string[] {
     for (const a of addrs ?? []) if (a.family === "IPv4" && !a.internal) out.push(`http://${a.address}:${PORT}`);
   return out;
 }
+
+/** Only reels that are actually in a running game may be looked up (no free yt-dlp for strangers). */
+function inActiveGame(code: string): boolean {
+  for (const l of lobbies.values()) if (l.rounds.some((r) => r.code === code)) return true;
+  return false;
+}
+
 app.get("/api/info", (_req, res) => res.json({ urls: lanUrls(), publicUrl: process.env.PUBLIC_URL ?? null, video: videoResolverAvailable() }));
 app.get("/api/video/:code", async (req, res) => {
-  const url = await resolveVideo(req.params.code);
+  const code = req.params.code;
+  if (!inActiveGame(code)) return res.json({ url: null });
+  const url = await resolveVideo(code);
   // Hand the TV a same-origin stream URL: Instagram's CDN links are tied to the connection
   // that resolved them, so the browser fetching them directly gets refused.
-  res.json({ url: url ? `/api/video/${req.params.code}/stream` : null });
+  res.json({ url: url ? `/api/video/${code}/stream` : null });
 });
 app.get("/api/video/:code/stream", async (req, res) => {
-  const url = await resolveVideo(req.params.code);
+  const code = req.params.code;
+  if (!inActiveGame(code)) return res.sendStatus(404);
+  const url = await resolveVideo(code);
   if (!url) return res.sendStatus(404);
   try {
     const headers: Record<string, string> = {};
@@ -54,26 +72,41 @@ app.get("/api/video/:code/stream", async (req, res) => {
 });
 if (existsSync(dist)) {
   app.use(express.static(dist));
-  app.get(/^(?!\/socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
+  app.get(/^(?!\/socket\.io|\/api\/).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 } else {
   app.get("/", (_req, res) => res.send("No build found. Run `npm run build`, or use `npm run dev` and open the Vite URL."));
 }
 
 const http = createServer(app);
-const io = new Server<ClientToServer, ServerToClient>(http, { cors: { origin: true } });
-
-const lobbies = new Map<string, Lobby>();
-const timers = new Map<string, NodeJS.Timeout>();
-/** socket.id → where that socket sits */
-const seats = new Map<string, { code: string; playerId: string }>();
+const io = new Server<ClientToServer, ServerToClient>(http, { cors: { origin: true }, maxHttpBufferSize: 256 * 1024 });
 
 function socketsOf(code: string, playerId: string): Socket[] {
   const out: Socket[] = [];
-  for (const [sid, s] of seats) if (s.code === code && s.playerId === playerId) {
-    const sock = io.sockets.sockets.get(sid);
-    if (sock) out.push(sock);
-  }
+  for (const [sid, s] of seats)
+    if (s.code === code && s.playerId === playerId) {
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) out.push(sock);
+    }
   return out;
+}
+
+/**
+ * Before a round's watch clock starts, make sure its video is ready so the TV can
+ * autoplay it from the first second. Gives up after VIDEO_WAIT_MS and falls back to the embed.
+ */
+const holding = new WeakMap<Lobby, number>(); // round index we're already waiting on
+
+function holdForVideo(lobby: Lobby): void {
+  const idx = lobby.roundIndex;
+  const code = lobby.rounds[idx]?.code;
+  if (!code || holding.get(lobby) === idx) return;
+  holding.set(lobby, idx);
+  const timeout = new Promise((r) => setTimeout(r, VIDEO_WAIT_MS));
+  Promise.race([resolveVideo(code), timeout])
+    .catch(() => {})
+    .then(() => {
+      if (lobby.startWatch(idx, Date.now())) sync(lobby);
+    });
 }
 
 /** Push each player their personalised view, then (re)arm the phase timer. */
@@ -82,8 +115,11 @@ function sync(lobby: Lobby): void {
   lobby.lastActive = now;
   for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", lobby.view(id, now));
 
-  // Resolve the current + next couple of reels to direct video URLs ahead of time.
-  if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") prefetch(lobby.rounds.slice(lobby.roundIndex, lobby.roundIndex + 3).map((r) => r.code));
+  if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") {
+    // Look up the current + next couple of reels ahead of time.
+    prefetch(lobby.rounds.slice(lobby.roundIndex, lobby.roundIndex + 3).map((r) => r.code));
+    if (lobby.waitingForVideo) holdForVideo(lobby);
+  }
 
   clearTimeout(timers.get(lobby.code));
   if (lobby.deadline !== null) {
@@ -102,6 +138,9 @@ function newCode(): string {
   return c;
 }
 
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const errMsg = (e: unknown) => (e instanceof GameError ? e.message : "Something went wrong");
+
 io.on("connection", (socket) => {
   const seat = () => seats.get(socket.id);
   const lobbyOf = () => {
@@ -109,17 +148,21 @@ io.on("connection", (socket) => {
     return s ? lobbies.get(s.code) : undefined;
   };
 
-  /** Run a mutation on this socket's lobby; GameErrors are reported, then everyone is synced. */
-  const act = (fn: (l: Lobby, me: string) => void, ack?: (r: any) => void) => {
+  /**
+   * Run a mutation on this socket's lobby; GameErrors are reported back, then everyone
+   * is synced. Never throws: a malformed message must not take the server down.
+   */
+  const act = (fn: (l: Lobby, me: string) => void, ack?: unknown) => {
+    const reply = typeof ack === "function" ? (ack as (r: any) => void) : () => {};
     const l = lobbyOf();
     const s = seat();
-    if (!l || !s) return ack?.({ ok: false, error: "Not in a lobby" });
+    if (!l || !s) return reply({ ok: false, error: "Not in a lobby" });
     try {
       fn(l, s.playerId);
-      ack?.({ ok: true });
+      reply({ ok: true });
     } catch (e) {
       if (!(e instanceof GameError)) console.error(e);
-      ack?.({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      reply({ ok: false, error: errMsg(e) });
     }
     sync(l);
   };
@@ -137,37 +180,51 @@ io.on("connection", (socket) => {
   };
 
   socket.on("host", (p, ack) => {
+    const reply = typeof ack === "function" ? ack : () => {};
     try {
+      if (!isObj(p) || typeof p.screenId !== "string" || p.screenId.length < 8 || p.screenId.length > 128)
+        throw new GameError("Bad screen id");
+      if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
       leaveCurrent();
       const code = newCode();
-      const lobby = new Lobby(code, String(p.screenId), Date.now());
+      const lobby = new Lobby(code, p.screenId, Date.now());
+      lobby.holdForVideo = videoResolverAvailable() !== false;
       lobbies.set(code, lobby);
-      seats.set(socket.id, { code, playerId: String(p.screenId) });
+      seats.set(socket.id, { code, playerId: p.screenId });
       socket.join(code);
-      ack({ ok: true, code });
+      reply({ ok: true, code });
       sync(lobby);
     } catch (e) {
-      ack({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      if (!(e instanceof GameError)) console.error(e);
+      reply({ ok: false, error: errMsg(e) });
     }
   });
 
   socket.on("join", (p, ack) => {
-    const code = String(p.code || "").toUpperCase().trim();
-    const lobby = lobbies.get(code);
-    if (!lobby) return ack({ ok: false, error: "No lobby with that code" });
+    const reply = typeof ack === "function" ? ack : () => {};
     try {
+      if (!isObj(p)) throw new GameError("Bad request");
+      const code = String(p.code ?? "").toUpperCase().trim();
+      const lobby = lobbies.get(code);
+      if (!lobby) throw new GameError("No lobby with that code");
+      const secret = String(p.playerId ?? "");
+      let id: string;
       if (p.role === "screen") {
-        if (String(p.playerId) !== lobby.hostId) throw new GameError("That lobby is hosted on another screen");
+        if (secret !== lobby.hostId) throw new GameError("That lobby is hosted on another screen");
         lobby.setConnected(lobby.hostId, true);
-      } else lobby.addPlayer({ id: String(p.playerId), name: p.name, avatar: p.avatar, poolCount: p.poolCount }, Date.now());
+        id = lobby.hostId;
+      } else {
+        id = lobby.addPlayer({ secret, name: p.name, avatar: p.avatar, poolCount: Number(p.poolCount) || 0 }, Date.now());
+      }
       const prev = seat();
-      if (prev && (prev.code !== code || prev.playerId !== String(p.playerId))) leaveCurrent();
-      seats.set(socket.id, { code, playerId: String(p.playerId) });
+      if (prev && (prev.code !== code || prev.playerId !== id)) leaveCurrent();
+      seats.set(socket.id, { code, playerId: id });
       socket.join(code);
-      ack({ ok: true, code });
+      reply({ ok: true, code });
       sync(lobby);
     } catch (e) {
-      ack({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      if (!(e instanceof GameError)) console.error(e);
+      reply({ ok: false, error: errMsg(e) });
     }
   });
 
@@ -182,10 +239,10 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("poolCount", (n) => act((l, me) => l.setPoolCount(me, Number(n))));
-  socket.on("settings", (patch) => act((l, me) => l.updateSettings(me, patch ?? {})));
+  socket.on("poolCount", (n) => act((l, me) => l.setPoolCount(me, Number(n) || 0)));
+  socket.on("settings", (patch) => act((l, me) => l.updateSettings(me, isObj(patch) ? patch : {})));
   socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
-  socket.on("picks", (reels) => act((l, me) => l.setPicks(me, reels)));
+  socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));
   socket.on("vote", (target) => act((l, me) => l.vote(me, String(target), Date.now())));
   socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
   socket.on("next", () => act((l, me) => l.next(me, Date.now())));
@@ -220,5 +277,6 @@ http.listen(PORT, "0.0.0.0", () => {
   console.log(`\n  Reel Guesser running on port ${PORT}`);
   console.log(`  TV (open on this laptop): http://localhost:${PORT}/tv`);
   for (const u of lanUrls()) console.log(`  Phones (same Wi-Fi):      ${u}`);
+  if (process.env.PUBLIC_URL) console.log(`  Phones (anywhere):        ${process.env.PUBLIC_URL}`);
   console.log("");
 });

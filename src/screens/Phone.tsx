@@ -57,7 +57,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
         <span className="av huge">📺</span>
         <h1>watch the reel on the TV</h1>
         {r.isYours && <p className="notice">🤫 this one's yours. keep a straight face.</p>}
-        <TimerBar deadline={v.deadline} offset={offset} label="voting opens in" />
+        {v.deadline === null ? <p className="hint">the reel's loading…</p> : <TimerBar deadline={v.deadline} offset={offset} label="voting opens in" />}
       </main>
     );
 
