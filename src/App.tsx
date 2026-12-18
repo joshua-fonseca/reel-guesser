@@ -9,6 +9,7 @@ import { PhoneLobby, PhoneResults, PhoneRound } from "./screens/Phone.tsx";
 import { TvHome } from "./tv/TvHome.tsx";
 import { TvLobby } from "./tv/TvLobby.tsx";
 import { TvReroll, TvResults, TvRound } from "./tv/TvGame.tsx";
+import { ThemeSwitch } from "./tv/VolumeControls.tsx";
 
 export function App() {
   const { view, offset, connected, kicked } = useGame();
@@ -43,6 +44,18 @@ export function App() {
     else if (view.phase === "reroll") screen = <TvReroll v={view} offset={offset} />;
     else if (view.phase === "results") screen = <TvResults v={view} />;
     else screen = <TvRound v={view} offset={offset} />;
+    // The light/dark switch is always in the TV's top-right corner. During a round it
+    // sits in the round header instead, next to the music slider.
+    const inRound = view && (view.phase === "watch" || view.phase === "guess" || view.phase === "reveal");
+    if (!inRound)
+      screen = (
+        <>
+          <div className="tv-corner">
+            <ThemeSwitch />
+          </div>
+          {screen}
+        </>
+      );
   } else {
     if (!view) screen = <Home likes={likes} opts={opts} poolCount={pool.length} onImport={onImport} />;
     else if (view.phase === "lobby") screen = <PhoneLobby v={view} />;

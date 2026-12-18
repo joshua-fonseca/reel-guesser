@@ -3,6 +3,7 @@ import { leaveLobby, socket } from "../lib/game.ts";
 import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import type { LobbyView } from "../../shared/types.ts";
+import { Avatar } from "../components/Avatar.tsx";
 
 function Me({ v }: { v: LobbyView }) {
   const me = v.players.find((p) => p.id === v.you);
@@ -11,7 +12,7 @@ function Me({ v }: { v: LobbyView }) {
   return (
     <div className="me-bar">
       <span>
-        {me.avatar} {me.name}
+        <Avatar a={me.avatar} /> {me.name}
       </span>
       <span>
         {me.score} pts{v.phase !== "lobby" && rank ? ` · #${rank}` : ""}
@@ -24,7 +25,7 @@ export function PhoneLobby({ v }: { v: LobbyView }) {
   const me = v.players.find((p) => p.id === v.you);
   return (
     <main className="page phone-center">
-      <span className="av huge">{me?.avatar}</span>
+      <Avatar a={me?.avatar} className="huge" />
       <h1>you're in, {me?.name}</h1>
       <p className="hint">
         lobby {v.code} · {v.players.length} player{v.players.length === 1 ? "" : "s"}. watch the TV. the game starts when the host is ready.
@@ -34,7 +35,7 @@ export function PhoneLobby({ v }: { v: LobbyView }) {
       <ul className="avatar-row small">
         {v.players.map((p) => (
           <li key={p.id} className={p.connected ? "" : "dim"}>
-            <span className="av">{p.avatar}</span>
+            <Avatar a={p.avatar} />
             <small>{p.name}</small>
           </li>
         ))}
@@ -77,7 +78,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
         <main className="page phone-center">
           <Me v={v} />
           <small>locked in</small>
-          <span className="av huge">{p?.avatar}</span>
+          <Avatar a={p?.avatar} className="huge" />
           <h1>{p?.name}</h1>
           <TimerBar deadline={v.deadline} offset={offset} />
         </main>
@@ -92,7 +93,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
             .filter((p) => p.id !== v.you)
             .map((p) => (
               <button key={p.id} className="vote" onClick={() => socket.emit("vote", p.id)}>
-                <span className="av">{p.avatar}</span>
+                <Avatar a={p.avatar} />
                 <span>{p.name}</span>
               </button>
             ))}
@@ -135,7 +136,7 @@ export function PhoneResults({ v }: { v: LobbyView }) {
   const me = list[rank - 1];
   return (
     <main className="page phone-center">
-      <span className="av huge">{["🥇", "🥈", "🥉"][rank - 1] ?? me?.avatar}</span>
+      <Avatar a={["🥇", "🥈", "🥉"][rank - 1] ?? me?.avatar} className="huge" />
       <h1>you finished #{rank}</h1>
       <p className="hint">
         {me?.score} points · results are on the TV

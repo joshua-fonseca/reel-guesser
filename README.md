@@ -19,6 +19,20 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
    - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
    - If several people liked the same reel, it plays once and any of their names counts as correct.
 
+## Screenshots
+
+The TV (shared screen) and a phone, through one round. More in [`screenshots/`](screenshots/). Reel thumbnails and videos are blurred on purpose.
+
+| TV lobby | TV, watching the reel |
+| --- | --- |
+| ![TV lobby with QR code and settings](screenshots/04-tv-lobby.png) | ![TV playing the reel](screenshots/07-tv-watch.png) |
+| **TV reveal** | **TV results** |
+| ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | ![TV final results](screenshots/13-tv-results.png) |
+
+| Phone: import & join | Phone: reroll | Phone: vote | Phone: correct! |
+| --- | --- | --- | --- |
+| ![](screenshots/02-phone-home.png) | ![](screenshots/06-phone-reroll.png) | ![](screenshots/09-phone-vote.png) | ![](screenshots/11-phone-correct.png) |
+
 ## Running it
 
 ```bash

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
 import { socket } from "../lib/game.ts";
 import { estimate } from "../lib/estimate.ts";
-import { MAX_PLAYERS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type Settings } from "../../shared/types.ts";
+import { MAX_PLAYERS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type PublicPlayer, type Settings } from "../../shared/types.ts";
+import { Avatar } from "../components/Avatar.tsx";
+import { useBetterLobby } from "../lib/prefs.ts";
+import { BedroomScene, PingPongScene, PoolScene, SCENE_TOTAL } from "./Scenes.tsx";
 
 /**
  * Where phones should go. "" while loading; null when there's no address phones can
@@ -38,6 +41,155 @@ function Stepper({ k, label, unit, v, step = 1 }: { k: keyof Settings; label: st
   );
 }
 
+/* ---- the ring of seats around the join code ---- */
+
+// Small deterministic noise, so the ring looks hand-placed but never moves between renders.
+const noise = (i: number, salt: number) => {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x); // 0..1
+};
+
+// The stage's usual width:height on a TV, for spacing seats evenly on screen.
+const STAGE_ASPECT = 1.35;
+
+/** Angles that split an ellipse into equal lengths *on screen* (equal angles would crowd
+ *  the seats on the steep left and right sides). Clockwise from the top; or, with a gap,
+ *  clockwise from the gap's far edge round to its near edge, leaving that arc empty. */
+function evenAngles(n: number, rx: number, ry: number, gap?: { at: number; half: number }): number[] {
+  const steps = 2000;
+  const start = gap ? gap.at + gap.half : -Math.PI / 2;
+  const sweep = gap ? 2 * Math.PI - 2 * gap.half : 2 * Math.PI;
+  const angle = (k: number) => start + (k / steps) * sweep;
+  const pt = (t: number) => [Math.cos(t) * rx * STAGE_ASPECT, Math.sin(t) * ry];
+  const cum = [0];
+  for (let k = 1; k <= steps; k++) {
+    const [x0, y0] = pt(angle(k - 1));
+    const [x1, y1] = pt(angle(k));
+    cum.push(cum[k - 1] + Math.hypot(x1 - x0, y1 - y0));
+  }
+  const total = cum[steps];
+  // A full ring starts a seat at the top; an open ring keeps half a step clear of each gap edge.
+  return Array.from({ length: n }, (_, i) => {
+    const k = cum.findIndex((c) => c >= ((gap ? i + 0.5 : i) / n) * total);
+    return angle(k);
+  });
+}
+
+type SeatPos = {
+  left: number;
+  top: number;
+  dur: number;
+  delay: number;
+  dir: string;
+};
+
+/** n seats on a slightly wobbly ellipse (radii as % of the stage), plus each one's float timing. */
+function ring(n: number, rx: number, ry: number, gap?: { at: number; half: number }): SeatPos[] {
+  return evenAngles(n, rx, ry, gap).map((base, i) => {
+    const a = base + (noise(i, 1) - 0.5) * 0.05;
+    const r = 1 + (noise(i, 2) - 0.5) * 0.06;
+    return {
+      left: 50 + Math.cos(a) * rx * r,
+      top: 50 + Math.sin(a) * ry * r,
+      dur: 4.5 + noise(i, 3) * 3, // seconds per float cycle
+      delay: -noise(i, 4) * 6, // start part-way through, so they don't bob in sync
+      dir: noise(i, 5) < 0.5 ? "normal" : "reverse",
+    };
+  });
+}
+
+/** Ring seats in the order new players get them: each next seat is the one furthest from the
+ *  seats already taken (top first), so a small lobby doesn't bunch up on one side. */
+function spreadOrder(n: number): number[] {
+  const order = [0];
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), n - Math.abs(a - b));
+  while (order.length < n) {
+    let best = -1,
+      bestD = -1;
+    for (let s = 0; s < n; s++) {
+      if (order.includes(s)) continue;
+      const d = Math.min(...order.map((o) => gap(o, s)));
+      if (d > bestD) ((best = s), (bestD = d));
+    }
+    order.push(best);
+  }
+  return order;
+}
+
+/* Two layouts, each with exactly MAX_PLAYERS spots. Spots 0..ring-1 are ring seats; in the
+   better lobby the rest are scene spots, in SCENE_SPOTS order (pool, ping pong, bedroom). */
+const RING_ONLY = {
+  key: "ring",
+  seats: ring(MAX_PLAYERS, 43, 41),
+  order: spreadOrder(MAX_PLAYERS),
+};
+const BETTER = (() => {
+  const n = MAX_PLAYERS - SCENE_TOTAL;
+  if (n < 0) throw new Error("more scene spots than players");
+  const r = spreadOrder(n);
+  const sc = (k: number) => n + k; // scene spot k
+  // Scenes fill early (a 3-player lobby already has a pool game), mixed in with the ring.
+  const early = [r[0], sc(0), sc(1), r[1], sc(2), sc(3), r[2], sc(6), r[3], sc(4), sc(5)];
+  return {
+    key: "better",
+    // The ring opens at the bottom-left, where the bedroom scene sits.
+    seats: ring(n, 38, 38, { at: (3 * Math.PI) / 4, half: 0.62 }),
+    order: [...early, ...r.slice(4)],
+  };
+})();
+
+/** Gives each player a spot that stays theirs while they're in the lobby. */
+function useSeats(players: PublicPlayer[], layout: typeof RING_ONLY): (PublicPlayer | undefined)[] {
+  const seatOf = useRef(new Map<string, number>());
+  const layoutKey = useRef(layout.key);
+  if (layoutKey.current !== layout.key) ((seatOf.current = new Map()), (layoutKey.current = layout.key));
+  const ids = new Set(players.map((p) => p.id));
+  for (const id of seatOf.current.keys()) if (!ids.has(id)) seatOf.current.delete(id);
+  const taken = new Set(seatOf.current.values());
+  for (const p of players) {
+    if (seatOf.current.has(p.id)) continue;
+    const free = layout.order.find((s) => !taken.has(s));
+    if (free === undefined) break;
+    seatOf.current.set(p.id, free);
+    taken.add(free);
+  }
+  const spots: (PublicPlayer | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
+  for (const p of players) {
+    const s = seatOf.current.get(p.id);
+    if (s !== undefined) spots[s] = p;
+  }
+  return spots;
+}
+
+function Seat({ s, p }: { s: SeatPos; p?: PublicPlayer }) {
+  const style = {
+    left: `${s.left}%`,
+    top: `${s.top}%`,
+    "--float-dur": `${s.dur}s`,
+    "--float-delay": `${s.delay}s`,
+    "--float-dir": s.dir,
+  } as CSSProperties;
+  if (!p)
+    return (
+      <div className="seat empty" style={style} aria-hidden="true">
+        <span className="seat-av" />
+        <span className="seat-name" />
+      </div>
+    );
+  return (
+    <div className={`seat ${p.connected ? "" : "dim"}`} style={style}>
+      <span className="seat-av">
+        <Avatar a={p.avatar} />
+      </span>
+      <span className="seat-name">{p.name}</span>
+      {p.poolCount === 0 && <span className="tag warn">no reels</span>}
+      <button className="link kick" onClick={() => socket.emit("kick", p.id)} title={`remove ${p.name}`}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
 export function TvLobby({ v }: { v: LobbyView }) {
   const base = useJoinBase();
   const [qr, setQr] = useState("");
@@ -53,57 +205,61 @@ export function TvLobby({ v }: { v: LobbyView }) {
     QRCode.toDataURL(joinUrl, {
       margin: 1,
       width: 480,
-      color: { dark: css.getPropertyValue("--ink").trim() || "#34333e", light: css.getPropertyValue("--bg").trim() || "#f2f6f9" },
+      color: {
+        dark: css.getPropertyValue("--ink").trim() || "#34333e",
+        light: css.getPropertyValue("--bg").trim() || "#f2f6f9",
+      },
     }).then(setQr);
   }, [joinUrl]);
 
+  const better = useBetterLobby();
+  const layout = better ? BETTER : RING_ONLY;
+  const spots = useSeats(v.players, layout);
+  const ringN = layout.seats.length;
+  // scene spots, in SCENE_SPOTS order: pool 2, ping pong 2, bedroom 3 (two in bed, one in the chair)
+  const scene = (from: number, n: number) => spots.slice(ringN + from, ringN + from + n);
+
   return (
     <main className="tv tv-lobby">
-      <section className="tv-join">
-        <small>join on your phone</small>
-        {unreachable ? (
-          <div className="unreachable">
-            <b>phones can't reach this laptop yet</b>
-            <p>
-              stop the game (Ctrl-C in the terminal), run <code>npm run tunnel</code>, then refresh this page.
-              the tunnel's link works for everyone, even in the same room.
-            </p>
+      <section className="lobby-stage">
+        {layout.seats.map((pos, i) => (
+          <Seat key={`${layout.key}-${i}`} s={pos} p={spots[i]} />
+        ))}
+        {better && (
+          <div className="stage-scene corner-bl">
+            <BedroomScene players={scene(4, 3)} />
           </div>
-        ) : (
-          <>
-            {qr && <img className="qr" src={qr} alt="QR code to join" />}
-            <div className="join-url">{(base ?? "").replace(/^https?:\/\//, "")}</div>
-          </>
         )}
-        <small>code</small>
-        <div className="code">{v.code}</div>
+        <div className="tv-join">
+          <small>join on your phone</small>
+          {unreachable ? (
+            <div className="unreachable">
+              <b>phones can't reach this laptop yet</b>
+              <p>
+                stop the game (Ctrl-C in the terminal), run <code>npm run tunnel</code>, then refresh this page.
+                the tunnel's link works for everyone, even in the same room.
+              </p>
+            </div>
+          ) : (
+            <>
+              {qr && <img className="qr" src={qr} alt="QR code to join" />}
+              <div className="join-url">{(base ?? "").replace(/^https?:\/\//, "")}</div>
+            </>
+          )}
+          <small>code</small>
+          <div className="code">{v.code}</div>
+        </div>
       </section>
 
-      <section className="tv-side">
-        <div className="card">
+      <section className={`lobby-side ${better ? "with-scenes" : ""}`}>
+        {better && <PingPongScene players={scene(2, 2)} />}
+        <div className="lobby-settings">
           <h2>
-            players <small>{v.players.length}/{MAX_PLAYERS}</small>
+            settings{" "}
+            <small>
+              {v.players.length}/{MAX_PLAYERS} players
+            </small>
           </h2>
-          {v.players.length === 0 ? (
-            <p className="hint">waiting for phones to join…</p>
-          ) : (
-            <ul className="tv-players">
-              {v.players.map((p) => (
-                <li key={p.id} className={p.connected ? "" : "dim"}>
-                  <span className="av">{p.avatar}</span>
-                  <span className="nm">{p.name}</span>
-                  <span className={`tag ${p.poolCount ? "ok" : "warn"}`}>{p.poolCount ? `${p.poolCount}` : "no reels"}</span>
-                  <button className="link kick" onClick={() => socket.emit("kick", p.id)} title={`remove ${p.name}`}>
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="card">
-          <h2>settings</h2>
           <Stepper k="reelsPerPlayer" label="reels per player" v={v} step={5} />
           <Stepper k="rerollSeconds" label="reroll time" unit="s" v={v} step={15} />
           <Stepper k="watchSeconds" label="reel plays for" unit="s" v={v} />
@@ -116,21 +272,22 @@ export function TvLobby({ v }: { v: LobbyView }) {
           <p className="hint">
             ≈ {est.rounds} rounds · about {est.minutes} min
           </p>
-        </div>
 
-        {v.notice && <p className="notice">{v.notice}</p>}
-        <button
-          className="btn primary wide"
-          disabled={v.players.length < MIN_PLAYERS || notReady.length > 0}
-          onClick={() => socket.emit("start", (r) => setErr(r.ok ? "" : r.error))}
-        >
-          {v.players.length < MIN_PLAYERS
-            ? `need ${MIN_PLAYERS}+ players`
-            : notReady.length
-              ? `waiting on ${notReady.map((p) => p.name).join(", ")} to import`
-              : "start → everyone picks their reels"}
-        </button>
-        {err && <p className="error">{err}</p>}
+          {v.notice && <p className="notice">{v.notice}</p>}
+          <button
+            className="btn primary wide"
+            disabled={v.players.length < MIN_PLAYERS || notReady.length > 0}
+            onClick={() => socket.emit("start", (r) => setErr(r.ok ? "" : r.error))}
+          >
+            {v.players.length < MIN_PLAYERS
+              ? `need ${MIN_PLAYERS}+ players`
+              : notReady.length
+                ? `waiting on ${notReady.map((p) => p.name).join(", ")} to import`
+                : "start → everyone picks their reels"}
+          </button>
+          {err && <p className="error">{err}</p>}
+        </div>
+        {better && <PoolScene players={scene(0, 2)} />}
       </section>
     </main>
   );

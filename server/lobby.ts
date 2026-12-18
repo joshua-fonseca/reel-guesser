@@ -1,3 +1,4 @@
+import { isEmoteId } from "../shared/emotes.ts";
 // Pure lobby/game state machine. No sockets, no timers: the caller passes `now`
 // and calls tick() when `deadline` passes. This keeps every rule unit-testable.
 import {
@@ -462,6 +463,7 @@ function randomId(): string {
 }
 
 function cleanAvatar(a: unknown): string {
+  if (isEmoteId(a)) return a;
   return typeof a === "string" ? [...a].slice(0, 4).join("") : "";
 }
 

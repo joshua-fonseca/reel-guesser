@@ -4,8 +4,9 @@ import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
 import { useEffect } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
-import { MusicVolume } from "./VolumeControls.tsx";
+import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
+import { Avatar } from "../components/Avatar.tsx";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
   const done = v.players.filter((p) => p.pickedCount > 0).length;
@@ -19,7 +20,7 @@ export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
       <ul className="avatar-row">
         {v.players.map((p) => (
           <li key={p.id} className={p.pickedCount ? "" : "dim"}>
-            <span className="av">{p.avatar}</span>
+            <Avatar a={p.avatar} />
             <small>{p.name}</small>
           </li>
         ))}
@@ -39,7 +40,7 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
         .map((p, i) => (
           <li key={p.id}>
             <span className="rank">{i + 1}</span>
-            <span className="av">{p.avatar}</span>
+            <Avatar a={p.avatar} />
             <span className="nm">
               {p.name} {p.streak >= 3 && <small>🔥{p.streak}</small>}
             </span>
@@ -63,6 +64,19 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = (r.ownerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as PublicPlayer[];
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
+  // Reveal: who got it (and for how much), then the wrong guesses grouped by who they named, most votes first.
+  const right = voters.filter((p) => (r.gains?.[p.id] ?? 0) > 0);
+  const gains = [...new Set(right.map((p) => r.gains![p.id]))].sort((a, b) => a - b);
+  const ptsLabel = gains.length > 1 ? `+${gains[0]}–${gains[gains.length - 1]}` : `+${gains[0] ?? 0}`;
+  const wrongBy = new Map<string, PublicPlayer[]>();
+  for (const p of voters) {
+    const g = r.votes?.[p.id];
+    if (g && !right.includes(p)) wrongBy.set(g, [...(wrongBy.get(g) ?? []), p]);
+  }
+  const alsoVoted = [...wrongBy]
+    .flatMap(([id, by]) => (byId.get(id) ? [[byId.get(id)!, by] as const] : []))
+    .sort((a, b) => b[1].length - a[1].length);
+  const noVote = voters.filter((p) => !r.votes?.[p.id]);
 
   return (
     <main className="tv tv-round">
@@ -76,6 +90,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
             reel {r.index + 1} of {r.total}
           </span>
           <span className="round-head-right">
+            <ThemeSwitch />
             <MusicVolume />
             <span className="code-small">{v.code}</span>
           </span>
@@ -106,30 +121,50 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
 
         {v.phase === "reveal" && (
           <>
-            <small>liked by</small>
-            <div className="owners">
+            <div className="liked-by">
+              <span className="liked-by-label">liked by</span>
               {owners.map((o) => (
-                <div key={o.id} className="owner">
-                  <span className="av big">{o.avatar}</span>
+                <span key={o.id} className="liked-by-owner">
+                  <Avatar a={o.avatar} />
                   <b>{o.name}</b>
-                </div>
+                </span>
               ))}
             </div>
             {owners.length > 1 && <small>shared like! either name counted.</small>}
-            <ul className="votes">
-              {voters.map((p) => {
-                const g = r.votes?.[p.id];
-                const gain = r.gains?.[p.id] ?? 0;
-                return (
-                  <li key={p.id} className={gain > 0 ? "right" : "wrong"}>
-                    <span className="av">{p.avatar}</span>
-                    <span className="nm">{p.name}</span>
-                    <span className="arrow">{g ? `→ ${byId.get(g)?.avatar ?? "?"} ${byId.get(g)?.name ?? "?"}` : "no vote"}</span>
-                    <b>{gain > 0 ? `+${gain}` : "0"}</b>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="got-it">
+              {right.length ? (
+                <>
+                  <b className="pts">{ptsLabel}</b>
+                  {right.map((p) => <Who key={p.id} p={p} />)}
+                </>
+              ) : (
+                <span className="nobody">nobody got it</span>
+              )}
+            </div>
+            {(alsoVoted.length > 0 || noVote.length > 0) && (
+              <>
+                <h2>people also voted for:</h2>
+                <ul className="also-voted">
+                  {alsoVoted.map(([target, by]) => (
+                    <li key={target.id}>
+                      <span className="target">
+                        <Avatar a={target.avatar} />
+                        {target.name}
+                      </span>
+                      <span className="by-label">received {by.length} {by.length === 1 ? "vote" : "votes"} from</span>
+                      <span className="by">{by.map((p) => <Who key={p.id} p={p} />)}</span>
+                    </li>
+                  ))}
+                  {noVote.length > 0 && (
+                    <li className="no-vote">
+                      <span className="target">no vote</span>
+                      <span className="by-label" />
+                      <span className="by">{noVote.map((p) => <Who key={p.id} p={p} />)}</span>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
             <h2>leaderboard</h2>
             <Leaderboard v={v} />
             <button className="btn primary wide" onClick={() => socket.emit("next")}>
@@ -164,7 +199,7 @@ export function TvResults({ v }: { v: LobbyView }) {
       </div>
       {list[0] && (
         <p className="winner">
-          <span className="av big">{list[0].avatar}</span>
+          <Avatar a={list[0].avatar} className="big" />
           <b>{list[0].name}</b> knows you all too well.
         </p>
       )}
@@ -172,7 +207,7 @@ export function TvResults({ v }: { v: LobbyView }) {
         {list.map((p, i) => (
           <li key={p.id}>
             <span className="rank">{medals[i] ?? i + 1}</span>
-            <span className="av">{p.avatar}</span>
+            <Avatar a={p.avatar} />
             <span className="nm">{p.name}</span>
             <b>{p.score}</b>
           </li>
@@ -182,5 +217,15 @@ export function TvResults({ v }: { v: LobbyView }) {
         back to lobby
       </button>
     </main>
+  );
+}
+
+/** A player's emote and name, inline. */
+function Who({ p }: { p: PublicPlayer }) {
+  return (
+    <span className="who">
+      <Avatar a={p.avatar} />
+      {p.name}
+    </span>
   );
 }

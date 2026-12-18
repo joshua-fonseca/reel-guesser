@@ -66,7 +66,7 @@ export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool
             setFailed(0);
           }}
         >
-          🎲 reroll all {n}
+          reroll all {n}
         </button>
       )}
       <p className="hint center">

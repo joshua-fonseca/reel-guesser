@@ -1,4 +1,5 @@
 import { setVolume, useVolumes, type Volumes } from "../lib/tvAudio.ts";
+import { setTheme, useTheme } from "../lib/theme.ts";
 
 /** One labelled volume slider (0–100%), saved on this TV. */
 export function VolumeSlider({ which, label }: { which: keyof Volumes; label: string }) {
@@ -17,7 +18,21 @@ export function VolumeSlider({ which, label }: { which: keyof Volumes; label: st
 export function MusicVolume() {
   return (
     <div className="music-volume">
-      <VolumeSlider which="music" label="🎵 music" />
+      <VolumeSlider which="music" label="music" />
+    </div>
+  );
+}
+
+/** light | dark switch for the TV (saved on this screen). */
+export function ThemeSwitch() {
+  const theme = useTheme();
+  return (
+    <div className="theme-switch" role="group" aria-label="theme">
+      {(["light", "dark"] as const).map((t) => (
+        <button key={t} className={t === theme ? "on" : ""} aria-pressed={t === theme} onClick={() => setTheme(t)}>
+          {t}
+        </button>
+      ))}
     </div>
   );
 }

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { emitAck } from "../lib/game.ts";
 import { screenId } from "../lib/storage.ts";
+import { setBetterLobby, useBetterLobby } from "../lib/prefs.ts";
+import { Toggle } from "../components/Toggle.tsx";
 
 export function TvHome() {
   const [err, setErr] = useState("");
+  const better = useBetterLobby();
   return (
     <main className="tv tv-home">
       <header className="hero">
@@ -21,6 +24,7 @@ export function TvHome() {
       >
         host a game on this screen
       </button>
+      <Toggle on={better} onChange={setBetterLobby} label="better lobby" />
       {err && <p className="error">{err}</p>}
       <a className="link" href="/">
         joining as a player? go here

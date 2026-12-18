@@ -3,9 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <meta name="theme-color" content="#f2f6f9" />
+    <meta name="theme-color" content="#f2f4f6" />
     <meta name="referrer" content="no-referrer" />
     <title>Reel Guesser</title>
+    <script>
+      // Pick the theme before the first paint (saved choice, else the device's setting).
+      try {
+        var t = localStorage.getItem("rg.theme");
+        if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

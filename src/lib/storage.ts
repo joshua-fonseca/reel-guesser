@@ -1,9 +1,10 @@
 // Everything that lives on this device only.
 import type { LikedReel } from "./parseLikes.ts";
+import { EMOTES } from "../../shared/emotes.ts";
 
 const K = { id: "rg.playerId", name: "rg.name", avatar: "rg.avatar", likes: "rg.likes", opts: "rg.importOpts", lobby: "rg.lobby" };
 
-export const AVATARS = ["😎", "🤠", "👽", "🤖", "👻", "🐸", "🐼", "🦊", "🐵", "🐙", "🦄", "🐱", "🐶", "🐧", "🦖", "🍕", "🌮", "🍩", "🔥", "💀", "🤡", "🥶", "🫠", "🧃"];
+export const AVATARS = EMOTES.map((e) => e.id);
 
 export function playerId(): string {
   let id = localStorage.getItem(K.id);
@@ -26,7 +27,11 @@ export function screenId(): string {
 
 export const getName = () => localStorage.getItem(K.name) ?? "";
 export const setName = (n: string) => localStorage.setItem(K.name, n);
-export const getAvatar = () => localStorage.getItem(K.avatar) ?? AVATARS[Math.floor(Math.random() * AVATARS.length)];
+// A saved avatar from before the emote list (an emoji) is replaced with a random emote.
+export const getAvatar = () => {
+  const saved = localStorage.getItem(K.avatar);
+  return saved && AVATARS.includes(saved) ? saved : AVATARS[Math.floor(Math.random() * AVATARS.length)];
+};
 export const setAvatar = (a: string) => localStorage.setItem(K.avatar, a);
 
 export interface ImportOpts {

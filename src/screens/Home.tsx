@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { emitAck } from "../lib/game.ts";
 import type { LikedReel } from "../lib/parseLikes.ts";
-import { AVATARS, getAvatar, getName, playerId, setAvatar, setName, type ImportOpts } from "../lib/storage.ts";
+import { getAvatar, getName, playerId, setAvatar, setName, type ImportOpts } from "../lib/storage.ts";
 import { ImportPanel } from "./ImportPanel.tsx";
+import { EMOTES } from "../../shared/emotes.ts";
+import { Avatar } from "../components/Avatar.tsx";
 
 export function Home({
   likes,
@@ -49,12 +51,12 @@ export function Home({
       <ImportPanel likes={likes} opts={opts} onChange={onImport} />
 
       <section className="card">
-        <h2>2 · you</h2>
+        <h2>2 · name and avatar</h2>
         <input className="big" placeholder="your name" maxLength={20} value={name} onChange={(e) => setN(e.target.value)} />
         <div className="avatars">
-          {AVATARS.map((a) => (
-            <button key={a} className={`avatar-pick ${a === avatar ? "on" : ""}`} onClick={() => setA(a)}>
-              {a}
+          {EMOTES.map((e) => (
+            <button key={e.id} className={`avatar-pick ${e.id === avatar ? "on" : ""}`} onClick={() => setA(e.id)} title={e.code} aria-label={e.code}>
+              <Avatar a={e.id} />
             </button>
           ))}
         </div>

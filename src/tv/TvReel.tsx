@@ -112,7 +112,7 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
             {isPlaying ? "⏸ pause" : "▶ watch the whole reel"}
           </button>
         )}
-        <VolumeSlider which="reel" label="🎬 reel" />
+        <VolumeSlider which="reel" label="reel" />
       </div>
     </div>
   );

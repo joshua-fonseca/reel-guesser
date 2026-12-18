@@ -5,10 +5,11 @@
 //   BOT_REELS="code1,code2" npx tsx test/bots.ts …  → bots submit those real reel codes instead of made-up ones
 import { io, type Socket } from "socket.io-client";
 import type { LobbyView } from "../shared/types.ts";
+import { EMOTES } from "../shared/emotes.ts";
 
 const [url = "http://localhost:3000", mode = "e2e", codeArg, nArg] = process.argv.slice(2);
 const NAMES = ["Alex", "Sam", "Jo", "Riley", "Casey", "Drew", "Max", "Taylor", "Jordan", "Quinn", "Avery", "Skyler", "Rowan", "Reese", "Parker", "Emery", "Kai", "Sage", "Remy", "Blake"];
-const AV = ["😎", "🤠", "👽", "🤖", "👻", "🐸", "🐼", "🦊", "🐵", "🐙", "🦄", "🐱", "🐶", "🐧", "🦖", "🍕", "🌮", "🍩", "🔥", "💀"];
+const AV = EMOTES.slice(0, 20).map((e) => e.id);
 
 interface Bot { secret: string; id: string; s: Socket; v?: LobbyView; picksSent?: string }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

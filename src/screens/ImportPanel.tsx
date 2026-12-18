@@ -71,7 +71,7 @@ export function ImportPanel({
           <b>Reading…</b>
         ) : likes.length ? (
           <>
-            <b>✅ {pool.length} reels ready</b>
+            <b>{pool.length} reels ready</b>
             {check.running && (
               <small className="hint">
                 {" "}· checking for deleted reels… {check.done}/{check.total}
@@ -86,7 +86,7 @@ export function ImportPanel({
           </>
         ) : (
           <>
-            <b>📦 Drop your Instagram export here</b>
+            <b>Drop your Instagram export here</b>
             <small>the .zip, or liked_posts.json from inside it</small>
           </>
         )}

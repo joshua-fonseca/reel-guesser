@@ -80,6 +80,27 @@ function removeLobby(code: string): void {
   lobbies.delete(code);
 }
 
+/**
+ * Before a TV hosts, clear out this network's lobbies that nobody is using any more, so old
+ * ones (a closed tab, a refreshed TV) never block a new game: lobbies with no TV and no phone
+ * connected, and this same TV's earlier lobbies that no phone is connected to. A lobby with
+ * a phone still connected is a game someone is in, and is never closed here.
+ */
+function closeAbandoned(ip: string, screenId: string): void {
+  for (const [code, l] of lobbies) {
+    if (creatorIp.get(l) !== ip) continue;
+    const phonesConnected = [...l.players.values()].some((pl) => pl.connected);
+    if (l.connectedCount > 0 && !(l.hostId === screenId && !phonesConnected)) continue;
+    // Anything still seated there (another tab of this TV) goes back to the start screen.
+    for (const [sid, st] of seats)
+      if (st.code === code) {
+        io.sockets.sockets.get(sid)?.emit("kicked");
+        seats.delete(sid);
+      }
+    removeLobby(code);
+  }
+}
+
 app.get("/api/info", (req, res) => {
   // Only the TV on this laptop needs the LAN addresses. Don't hand them to the internet via the tunnel.
   const local = isLoopback(req.socket.remoteAddress) && !req.headers["cf-connecting-ip"];
@@ -254,8 +275,10 @@ io.on("connection", (socket) => {
       leaveCurrent();
       if (prevLobby && prevLobby.hostId === prev!.playerId && prevLobby.players.size === 0) removeLobby(prevLobby.code);
       const ip = clientIp(socket);
+      closeAbandoned(ip, p.screenId);
       const mine = [...lobbies.values()].filter((l) => creatorIp.get(l) === ip && isLive(l)).length;
-      if (mine >= MAX_LIVE_LOBBIES_PER_IP) throw new GameError("Too many lobbies open from this network. Close one first.");
+      if (mine >= MAX_LIVE_LOBBIES_PER_IP)
+        throw new GameError("Too many lobbies are in use from this network. Finish or close one of those games first.");
       if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
       const code = newCode();
       const lobby = new Lobby(code, p.screenId, Date.now());
