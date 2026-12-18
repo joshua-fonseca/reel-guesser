@@ -22,6 +22,7 @@ const dist = path.join(root, "dist");
 
 const lobbies = new Map<string, Lobby>();
 const timers = new Map<string, NodeJS.Timeout>();
+const ownerTimers = new Map<string, NodeJS.Timeout>(); // when an owner lights up on the "who voted" grid
 /** socket.id → where that socket sits. playerId is the public id (or the TV's screen id). */
 const seats = new Map<string, { code: string; playerId: string }>();
 
@@ -77,6 +78,8 @@ const isLive = (l: Lobby) => l.screenConnected || l.players.size > 0;
 function removeLobby(code: string): void {
   clearTimeout(timers.get(code));
   timers.delete(code);
+  clearTimeout(ownerTimers.get(code));
+  ownerTimers.delete(code);
   lobbies.delete(code);
 }
 
@@ -207,6 +210,11 @@ function sync(lobby: Lobby): void {
     for (const c of upcoming) void isUnavailable(c);
     if (lobby.waitingForVideo) holdForVideo(lobby);
   }
+
+  // An owner's tile on the "who voted" grid lights up on its own timer, so push an update then.
+  clearTimeout(ownerTimers.get(lobby.code));
+  const light = lobby.nextOwnerLight(now);
+  if (light !== null) ownerTimers.set(lobby.code, setTimeout(() => lobby.phase === "guess" && sync(lobby), light - now + 20));
 
   clearTimeout(timers.get(lobby.code));
   if (lobby.deadline !== null) {

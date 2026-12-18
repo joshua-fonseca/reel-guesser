@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { socket } from "../lib/game.ts";
 import type { LikedReel } from "../lib/parseLikes.ts";
 import { addDead, getDead, getPickState, setPickState, type PickState } from "../lib/storage.ts";
@@ -41,8 +41,6 @@ export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool
     setState((s) => ({ ...s, ...replaceInHand(s, code, (c) => getDead().has(c)) }));
   };
 
-  const ready = useMemo(() => v.players.filter((p) => p.pickedCount > 0).length, [v.players]);
-
   return (
     <main className="page">
       <div className="sticky">
@@ -69,10 +67,7 @@ export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool
           reroll all {n}
         </button>
       )}
-      <p className="hint center">
-        {ready}/{v.players.length} players have picks in
-        {rolls > 0 && ` · rerolled ${rolls}×`}
-      </p>
+      {rolls > 0 && <p className="hint center">rerolled {rolls}×</p>}
     </main>
   );
 }

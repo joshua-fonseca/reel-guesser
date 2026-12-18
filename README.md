@@ -21,10 +21,10 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
    - While phones vote, the TV shows every player as a tile that lights up once they've voted.
    - Reels are shuffled so nobody's show up more than 3 times in a row.
    - If several people liked the same reel, it plays once and any of their names counts as correct.
-   - Once you've voted, your phone splits into 👍 (top half) and 👎 (bottom half): do you like the
+   - Once you've voted, your phone splits into **Yeah!** (top half) and **Nah!** (bottom half): do you like the
      reel? It stays up through the reveal and goes away when the next reel plays.
 6. **Awards.** At the end the TV hands out **most voted for** (people guessed you on reels that
-   weren't yours), **most based fyp** (most 👍 on your reels) and **most vile fyp** (most 👎).
+   weren't yours), **most based fyp** (most Yeah!s on your reels) and **most vile fyp** (most Nah!s).
 
 ## Screenshots
 
@@ -122,7 +122,8 @@ npm run bots -- http://localhost:3000 join CODE 3      # 3 bots join your lobby 
 - `server/lobby.ts`: the whole game as a pure state machine (phases, scoring, shared likes).
 - `server/index.ts`: Express + Socket.IO. Owns the timers and sends each client its own view.
   The reel's owner is never sent before the reveal. Owners never vote, so on the "who voted" grid
-  the server lights each owner up at the moment of a random real vote instead.
+  the server lights each owner up on its own at a random moment instead (never together with a
+  real vote, and always before the last voter is left), and never sends the true vote count.
 - `server/video.ts`: the yt-dlp lookup (cached, prefetched for the next few rounds). `/api/video/:code/stream`
   passes the video through the laptop, because Instagram's video links only work for the connection that looked them up.
 - `src/lib/parseLikes.ts`: reads both the new (`label_values`) and old (`likes_media_likes`)

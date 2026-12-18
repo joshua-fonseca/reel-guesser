@@ -58,10 +58,9 @@ export interface RoundView {
   kind: ReelKind;
   creator?: string;
   isYours: boolean; // you are (one of) the owners → you sit this one out
-  votedCount: number; // how many have voted. Not WHO: owners never vote, so a list would give the answer away
   myVote: string | null;
   myReaction: 1 | -1 | 0; // your 👍 / 👎 on this reel (for the awards)
-  voted?: string[]; // during "guess": who shows as voted. Owners appear at a random real vote's moment, so it can't give them away
+  voted?: string[]; // during "guess": who shows as voted. Owners appear on their own at a random moment (and before the last voter), so it can't give them away
   // Only filled in during "reveal" so nobody can peek at the answer over the network:
   ownerIds?: string[];
   votes?: Record<string, string>; // voterId → guessed playerId

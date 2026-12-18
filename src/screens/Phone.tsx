@@ -74,7 +74,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
         </main>
       );
     if (r.myVote) {
-      // Voted: the screen splits into 👍 (top) and 👎 (bottom) for the end-of-game awards.
+      // Voted: the screen splits into Yeah! (top) and Nah! (bottom) for the end-of-game awards.
       const p = byId.get(r.myVote);
       return (
         <ReactSplit v={v}>
@@ -120,7 +120,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
       </main>
     );
   }
-  // The 👍/👎 split stays up through the reveal (so there's time to react); the middle
+  // The Yeah!/Nah! split stays up through the reveal (so there's time to react); the middle
   // turns into your result, Kahoot colours and all. It goes when the next reel starts.
   const right = gain > 0;
   return (
@@ -132,7 +132,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
   );
 }
 
-/** 👍 fills the top half of the screen, 👎 the bottom half, with `children` in a strip between. */
+/** Yeah! fills the top half of the screen, Nah! the bottom half, with `children` in a strip between. */
 function ReactSplit({ v, className = "", children }: { v: LobbyView; className?: string; children: ReactNode }) {
   return (
     <main className="react-split">
@@ -146,7 +146,7 @@ function ReactSplit({ v, className = "", children }: { v: LobbyView; className?:
   );
 }
 
-/** 👍 or 👎 on the current reel; pressing the one you already picked takes it back. */
+/** Yeah! or Nah! on the current reel; pressing the one you already picked takes it back. */
 function ReactButton({ v, value }: { v: LobbyView; value: 1 | -1 }) {
   const on = v.round?.myReaction === value;
   return (
@@ -156,8 +156,39 @@ function ReactButton({ v, value }: { v: LobbyView; value: 1 | -1 }) {
       aria-label={value === 1 ? "like this reel" : "dislike this reel"}
       onClick={() => socket.emit("react", on ? 0 : value)}
     >
-      {value === 1 ? "👍" : "👎"}
+      <ReactFigure up={value === 1} />
+      <span className="react-word">{value === 1 ? "Yeah!" : "Nah!"}</span>
     </button>
+  );
+}
+
+/** A little round-headed figure with a + beside it (happy, yeah) or a − (glum, nah). */
+function ReactFigure({ up }: { up: boolean }) {
+  const id = up ? "react-yeah" : "react-nah";
+  const [light, dark] = up ? ["#8fd14f", "#3c9a1e"] : ["#f04545", "#a8121c"];
+  return (
+    <svg className="react-fig" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        {/* in figure units, so the flat − (zero height) still gets painted */}
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="116">
+          <stop offset="0" stopColor={light} />
+          <stop offset="1" stopColor={dark} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${id})`} stroke={`url(#${id})`}>
+        {/* body: narrow at the neck, flaring to the base */}
+        <path d="M33 50 Q42 56 51 50 L64 110 Q42 117 20 110 Z" stroke="none" />
+        {/* a + (yeah) or − (nah) beside the figure */}
+        <path d={up ? "M62 90 H94 M78 74 V106" : "M62 90 H94"} strokeWidth="11" fill="none" />
+        {/* head */}
+        <circle cx="42" cy="29" r="23" stroke="none" />
+      </g>
+      <g fill="#fff" stroke="#fff">
+        <rect x="31" y="17" width="6" height="12" rx="3" stroke="none" />
+        <rect x="47" y="17" width="6" height="12" rx="3" stroke="none" />
+        <path d={up ? "M31 36 Q42 46 53 36" : "M31 43 Q42 33 53 43"} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+      </g>
+    </svg>
   );
 }
 

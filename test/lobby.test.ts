@@ -165,28 +165,38 @@ describe("rounds", () => {
     expect(lobby.roundIndex).toBe(1);
   });
 
-  it("who has voted: the owner (who never votes) lights up with a random real vote, so it can't be spotted", () => {
-    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
+  it("who has voted: the owner (who never votes) lights up on its own, at a random moment", () => {
+    setup(4);
+    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1), p3: reels("d", 1) });
     const owner = lobby.rounds[0].ownerIds[0];
-    const [v1, v2] = ["p0", "p1", "p2"].filter((p) => p !== owner);
+    const [v1] = ["p0", "p1", "p2", "p3"].filter((p) => p !== owner);
     expect(lobby.view(TV, t).round!.voted).toBeUndefined(); // watch: nothing yet
-    lobby.rand = () => 0; // owner shows after the 1st real vote
-    advance();
+    lobby.rand = () => 0.5;
+    advance(); // → guess
+    const at = lobby.ownerShowsAt.get(owner)!;
+    const span = lobby.settings.guessSeconds * 1000;
+    expect(at - t).toBe(Math.round(span * (0.15 + 0.45 * 0.5)));
+    expect(lobby.nextOwnerLight(t)).toBe(at); // the server sends an update at that moment
     expect(lobby.view(TV, t).round!.voted).toEqual([]);
-    lobby.vote(v1, owner, t);
-    expect(lobby.view(TV, t).round!.voted).toEqual([v1, owner].sort());
-    expect(lobby.view(v2, t).round!.voted).toEqual([v1, owner].sort());
+    lobby.vote(v1, owner, t); // a real vote: only that voter lights, never the owner with it
+    expect(lobby.view(TV, t).round!.voted).toEqual([v1]);
+    expect(lobby.view(TV, at - 1).round!.voted).toEqual([v1]);
+    expect(lobby.view(TV, at).round!.voted).toEqual([v1, owner].sort()); // on its own
+    expect(lobby.nextOwnerLight(at)).toBeNull();
+    expect(lobby.view(TV, t).round!).not.toHaveProperty("votedCount"); // the true count would give it away
   });
 
-  it("…or later: with a high roll the owner waits for the 2nd real vote", () => {
-    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
+  it("…and is always lit before the last voter is left on their own", () => {
+    setup(4);
+    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1), p3: reels("d", 1) });
     const owner = lobby.rounds[0].ownerIds[0];
-    const [v1] = ["p0", "p1", "p2"].filter((p) => p !== owner);
-    lobby.rand = () => 0.99;
+    const [v1, v2, v3] = ["p0", "p1", "p2", "p3"].filter((p) => p !== owner);
+    lobby.rand = () => 0.99; // late
     advance();
     lobby.vote(v1, owner, t);
-    expect(lobby.view(TV, t).round!.voted).toEqual([v1]);
-    expect(lobby.ownerShowsAfter.get(owner)).toBe(2);
+    expect(lobby.view(v3, t).round!.voted).toEqual([v1]);
+    lobby.vote(v2, owner, t); // only v3 left: the owner must not be the one other grey tile
+    expect(lobby.view(v3, t).round!.voted).toEqual([v1, v2, owner].sort());
   });
 
   it("does not leak the owner before reveal", () => {
