@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
-import { filterLikes, parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
+import { useRef, useState } from "react";
+import { parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
+import { useCheckStatus, usePlayablePool } from "../lib/checkReels.ts";
 import { clearLikes, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
 
 const DAY_OPTIONS = [
@@ -23,7 +24,8 @@ export function ImportPanel({
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const pool = useMemo(() => filterLikes(likes, opts), [likes, opts]);
+  const pool = usePlayablePool(likes, opts);
+  const check = useCheckStatus();
 
   async function handle(file?: File | null) {
     if (!file) return;
@@ -70,6 +72,14 @@ export function ImportPanel({
         ) : likes.length ? (
           <>
             <b>✅ {pool.length} reels ready</b>
+            {check.running && (
+              <small className="hint">
+                {" "}· checking for deleted reels… {check.done}/{check.total}
+              </small>
+            )}
+            {!check.running && check.removed > 0 && (
+              <small className="hint"> · removed {check.removed} deleted or private</small>
+            )}
             <small>
               {likes.length} likes in file{newest ? `, newest ${newest.toLocaleDateString()}` : ""}. Tap to import a newer export.
             </small>
@@ -117,7 +127,7 @@ export function ImportPanel({
           <li>Date range: <b>Last month</b> (or whatever you want). Format: <b>JSON</b>. Media quality: Low.</li>
           <li>Start export, wait for the email (minutes to hours), download the .zip and drop it here.</li>
         </ol>
-        <p className="hint">Your file is read entirely on this device. Only the reels you end up picking are sent to the game server.</p>
+        <p className="hint">Your file is read entirely on this device. The game server only gets reel links: the ones in your time range, to skip deleted or private reels, and the ones you end up picking.</p>
       </details>
     </section>
   );

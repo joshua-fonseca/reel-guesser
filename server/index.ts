@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { Server, type Socket } from "socket.io";
 import { GameError, Lobby, makeCode } from "./lobby.ts";
 import type { ClientToServer, ServerToClient } from "../shared/types.ts";
-import { checkVideoResolver, prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
+import { checkVideoResolver, isUnavailable, prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
 const YTDLP_VERSION = checkVideoResolver();
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -85,6 +85,17 @@ app.get("/api/info", (req, res) => {
   const local = isLoopback(req.socket.remoteAddress) && !req.headers["cf-connecting-ip"];
   res.json({ urls: local ? lanUrls() : [], publicUrl: process.env.PUBLIC_URL ?? null, wslNat: WSL_NAT, video: videoResolverAvailable() });
 });
+// Phones check their imported reels here (they can't see Instagram's 404s themselves),
+// so deleted / private reels are removed before they can ever be dealt.
+const CHECK_MAX = 200;
+app.post("/api/check", express.json({ limit: "16kb" }), async (req, res) => {
+  const codes = Array.isArray(req.body?.codes) ? req.body.codes : null;
+  if (!codes || codes.length > CHECK_MAX || !codes.every((c: unknown) => typeof c === "string" && /^[A-Za-z0-9_-]{5,64}$/.test(c)))
+    return void res.status(400).json({ error: `send { codes: [...] } with at most ${CHECK_MAX} reel codes` });
+  const results = await Promise.all(codes.map((c: string) => isUnavailable(c)));
+  res.json({ gone: codes.filter((_: string, i: number) => results[i]) });
+});
+
 app.get("/api/video/:code", async (req, res) => {
   const code = req.params.code;
   if (!inActiveGame(code)) return res.json({ url: null });
@@ -149,11 +160,14 @@ function holdForVideo(lobby: Lobby): void {
   const key = `${lobby.gameId}:${idx}`;
   if (!code || holding.get(lobby) === key) return;
   holding.set(lobby, key);
-  const timeout = new Promise((r) => setTimeout(r, VIDEO_WAIT_MS));
-  Promise.race([resolveVideo(code), timeout])
-    .catch(() => {})
-    .then(() => {
-      if (lobby.startWatch(idx, Date.now())) sync(lobby);
+  const timeout = new Promise<null>((r) => setTimeout(() => r(null), VIDEO_WAIT_MS));
+  Promise.race([Promise.all([resolveVideo(code), isUnavailable(code)]), timeout])
+    .catch(() => null)
+    .then((res) => {
+      const now = Date.now();
+      // Deleted / private reel: skip it without anyone seeing Instagram's "unavailable" page.
+      const dead = res !== null && res[1] && !res[0];
+      if (dead ? lobby.dropUnavailable(idx, now) : lobby.startWatch(idx, now)) sync(lobby);
     });
 }
 
@@ -165,7 +179,9 @@ function sync(lobby: Lobby): void {
 
   if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") {
     // Look up the current + next couple of reels ahead of time.
-    prefetch(lobby.rounds.slice(lobby.roundIndex, lobby.roundIndex + 3).map((r) => r.code));
+    const upcoming = lobby.rounds.slice(lobby.roundIndex, lobby.roundIndex + 3).map((r) => r.code);
+    prefetch(upcoming);
+    for (const c of upcoming) void isUnavailable(c);
     if (lobby.waitingForVideo) holdForVideo(lobby);
   }
 
@@ -243,7 +259,7 @@ io.on("connection", (socket) => {
       if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
       const code = newCode();
       const lobby = new Lobby(code, p.screenId, Date.now());
-      lobby.holdForVideo = videoResolverAvailable() !== false;
+      lobby.holdForVideo = true; // every round waits for its video and a deleted-post check
       creatorIp.set(lobby, ip);
       lobbies.set(code, lobby);
       seats.set(socket.id, { code, playerId: p.screenId });

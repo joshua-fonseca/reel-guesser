@@ -244,6 +244,25 @@ describe("waiting for the video before the watch clock starts", () => {
     expect(lobby.waitingForVideo).toBe(true);
     expect(lobby.startWatch(0, t)).toBe(false);
   });
+  it("a deleted reel is dropped before anyone sees it and the next one waits its turn", () => {
+    lobby.holdForVideo = true;
+    toGame({ p0: reels("a", 3), p1: [], p2: [] });
+    const gone = lobby.rounds[0].code;
+    expect(lobby.dropUnavailable(5, t)).toBe(false); // stale index
+    expect(lobby.dropUnavailable(0, t)).toBe(true);
+    expect(lobby.rounds).toHaveLength(2);
+    expect(lobby.rounds.some((r) => r.code === gone)).toBe(false);
+    expect(lobby.roundIndex).toBe(0);
+    expect(lobby.phase).toBe("watch");
+    expect(lobby.waitingForVideo).toBe(true);
+    expect(lobby.view(TV, t).round!.total).toBe(2);
+  });
+  it("dropping the last reel ends the game", () => {
+    lobby.holdForVideo = true;
+    toGame({ p0: reels("a", 1), p1: [], p2: [] });
+    expect(lobby.dropUnavailable(0, t)).toBe(true);
+    expect(lobby.phase).toBe("results");
+  });
 });
 
 describe("buildRounds cap", () => {

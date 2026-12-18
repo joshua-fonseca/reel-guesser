@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { clearKicked, registerPoolCount, socket, useGame } from "./lib/game.ts";
-import { filterLikes, type LikedReel } from "./lib/parseLikes.ts";
+import type { LikedReel } from "./lib/parseLikes.ts";
 import { getImportOpts, getLikes, isTvPath, type ImportOpts } from "./lib/storage.ts";
+import { checkReels, usePlayablePool } from "./lib/checkReels.ts";
 import { Home } from "./screens/Home.tsx";
 import { Reroll } from "./screens/Reroll.tsx";
 import { PhoneLobby, PhoneResults, PhoneRound } from "./screens/Phone.tsx";
@@ -13,7 +14,11 @@ export function App() {
   const { view, offset, connected, kicked } = useGame();
   const [likes, setLikesState] = useState<LikedReel[]>(getLikes);
   const [opts, setOpts] = useState<ImportOpts>(getImportOpts);
-  const pool = useMemo(() => filterLikes(likes, opts), [likes, opts]);
+  const pool = usePlayablePool(likes, opts);
+  // Check newly imported reels for deleted / private ones in the background.
+  useEffect(() => {
+    if (!isTvPath()) checkReels(pool.map((r) => r.code));
+  }, [pool]);
   const tv = isTvPath() || view?.role === "screen";
 
   useEffect(() => {

@@ -369,6 +369,18 @@ export class Lobby {
     }
   }
 
+  /**
+   * The reel for `roundIndex` turned out to be deleted or private: take it out of the game
+   * and go straight on to the next one (nobody has seen it yet, so nothing to reveal).
+   */
+  dropUnavailable(roundIndex: number, now: number): boolean {
+    if (this.phase !== "watch" || !this.waitingForVideo || roundIndex !== this.roundIndex) return false;
+    this.rounds.splice(roundIndex, 1);
+    this.roundIndex--;
+    this.nextRound(now);
+    return true;
+  }
+
   /** Start the watch timer for `roundIndex` once its video is ready (or the wait timed out). */
   startWatch(roundIndex: number, now: number): boolean {
     if (this.phase !== "watch" || !this.waitingForVideo || roundIndex !== this.roundIndex) return false;

@@ -82,3 +82,25 @@ export function getPickState(key: string): PickState | null {
   }
 }
 export const setPickState = (s: PickState) => sessionStorage.setItem("rg.picks", JSON.stringify(s));
+
+/* ---------- reels found to be deleted or private (thumbnail wouldn't load) ---------- */
+const DEAD_KEY = "rg.dead";
+let dead: Set<string> = (() => {
+  try {
+    return new Set<string>(JSON.parse(localStorage.getItem(DEAD_KEY) ?? "[]"));
+  } catch {
+    return new Set<string>();
+  }
+})();
+const deadListeners = new Set<() => void>();
+export const getDead = () => dead;
+export function subscribeDead(l: () => void) {
+  deadListeners.add(l);
+  return () => void deadListeners.delete(l);
+}
+export function addDead(code: string) {
+  if (dead.has(code)) return;
+  dead = new Set(dead).add(code);
+  localStorage.setItem(DEAD_KEY, JSON.stringify([...dead].slice(-2000)));
+  deadListeners.forEach((l) => l());
+}

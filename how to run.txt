@@ -127,9 +127,12 @@ If you get "address already in use" / port 3000 is busy:
     cloudflared --version            check cloudflared is installed
 
     npm test                         run the automated tests
-    npm run serve   (terminal 1)     then in terminal 2:
+    SKIP_REEL_CHECK=1 npm run serve  (terminal 1)   then in terminal 2:
     npm run bots -- http://localhost:3000 join CODE 3
-                                     add 3 fake players to lobby CODE so you can test alone
+                                     add 3 fake players to lobby CODE so you can test alone.
+                                     (SKIP_REEL_CHECK=1 is needed because the fake players'
+                                     reels are made up, and the game removes reels that
+                                     don't exist on Instagram.)
 
 
 ----------------------------------------------------------------------

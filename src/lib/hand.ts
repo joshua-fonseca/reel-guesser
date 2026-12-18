@@ -39,3 +39,18 @@ export function rerollHand<T extends { code: string }>(hand: Hand<T>, pool: T[],
   }
   return { picks, reserve };
 }
+
+/**
+ * Take one reel out of the hand (it turned out to be deleted or private) and fill its
+ * spot with the next undealt reel, if there is one. Order of the rest is kept.
+ */
+export function replaceInHand<T extends { code: string }>(hand: Hand<T>, code: string, isDead: (code: string) => boolean = () => false): Hand<T> {
+  const i = hand.picks.findIndex((r) => r.code === code);
+  if (i < 0) return hand;
+  const reserve = hand.reserve.filter((r) => r.code !== code && !isDead(r.code));
+  const picks = hand.picks.slice();
+  const next = reserve.shift();
+  if (next) picks[i] = next;
+  else picks.splice(i, 1);
+  return { picks, reserve };
+}

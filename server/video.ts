@@ -72,6 +72,41 @@ function run(code: string): Promise<string | null> {
   });
 }
 
+const gone = new Map<string, Promise<boolean>>();
+
+// At most 4 checks hit Instagram at once, however many phones import at the same time.
+let checking = 0;
+const checkQueue: (() => void)[] = [];
+async function checkSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (checking >= 4) await new Promise<void>((r) => checkQueue.push(r));
+  checking++;
+  try {
+    return await fn();
+  } finally {
+    checking--;
+    checkQueue.shift()?.();
+  }
+}
+
+/**
+ * True if the post was deleted or is on a private account: Instagram's public thumbnail
+ * link answers 404 for those. Any other answer, or a network error, counts as "still
+ * there" so a flaky connection never throws away a good reel.
+ */
+export function isUnavailable(code: string): Promise<boolean> {
+  if (process.env.SKIP_REEL_CHECK) return Promise.resolve(false); // test servers with made-up reel codes
+  if (!CODE_RE.test(code)) return Promise.resolve(true);
+  let p = gone.get(code);
+  if (!p) {
+    p = checkSlot(() => fetch(`https://www.instagram.com/p/${code}/media/?size=t`, { redirect: "manual", signal: AbortSignal.timeout(8000) })
+      .then((r) => r.status === 404)
+      .catch(() => false));
+    gone.set(code, p);
+    if (gone.size > MAX_CACHE) gone.delete(gone.keys().next().value!);
+  }
+  return p;
+}
+
 export async function resolveVideo(code: string): Promise<string | null> {
   if (!CODE_RE.test(code) || available === false) return null;
   const hit = cache.get(code);

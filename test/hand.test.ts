@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dealHand, rerollHand } from "../src/lib/hand.ts";
+import { dealHand, replaceInHand, rerollHand } from "../src/lib/hand.ts";
 
 const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ code: `r${i}` }));
 const unique = (a: { code: string }[]) => new Set(a.map((r) => r.code)).size === a.length;
@@ -37,5 +37,22 @@ describe("rerollHand", () => {
     const h = rerollHand(dealHand(p, 10), p, 10);
     expect(h.picks).toHaveLength(6);
     expect(unique(h.picks)).toBe(true);
+  });
+});
+
+describe("replaceInHand", () => {
+  const R = (c: string) => ({ code: c });
+  it("swaps a dead reel for the next undealt one, keeping its spot", () => {
+    const h = replaceInHand({ picks: [R("a"), R("b"), R("c")], reserve: [R("d"), R("e")] }, "b");
+    expect(h.picks.map((r) => r.code)).toEqual(["a", "d", "c"]);
+    expect(h.reserve.map((r) => r.code)).toEqual(["e"]);
+  });
+  it("skips reserve reels already known to be dead", () => {
+    const h = replaceInHand({ picks: [R("a"), R("b")], reserve: [R("x"), R("d")] }, "a", (c) => c === "x");
+    expect(h.picks.map((r) => r.code)).toEqual(["d", "b"]);
+  });
+  it("just drops it when there's nothing left to deal", () => {
+    const h = replaceInHand({ picks: [R("a"), R("b")], reserve: [] }, "a");
+    expect(h.picks.map((r) => r.code)).toEqual(["b"]);
   });
 });

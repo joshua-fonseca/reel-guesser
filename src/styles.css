@@ -193,7 +193,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 
 /* ---------- TV ---------- */
 html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
-.tv { min-height: 100dvh; padding: 2.5rem 3rem; }
+.tv { min-height: 100dvh; padding: 2.5rem 3rem 8rem; } /* bottom room for the pinned volume box */
 .tv h1 { font-size: 2.6rem; letter-spacing: -.02em; }
 .tv-home, .tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; max-width: 60rem; margin: 0 auto; }
 .tv-home .btn.primary { padding: 1.1rem 2.4rem; font-size: 1.2rem; }
@@ -233,7 +233,7 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .unreachable code { color: var(--ink); font-family: ui-monospace, monospace; font-size: .9em; }
 
 /* TV volume sliders */
-.volumes { display: flex; flex-direction: column; gap: .4rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule-soft); }
-.vol { display: grid; grid-template-columns: 4rem 1fr 3rem; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
+.volumes { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 10; width: 20rem; display: flex; flex-direction: column; gap: .4rem; padding: .8rem 1rem; background: var(--surface); border: 1px solid var(--ink); }
+.vol { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
 .vol input { width: 100%; accent-color: var(--ink); }
 .vol small { text-align: right; font-variant-numeric: tabular-nums; }

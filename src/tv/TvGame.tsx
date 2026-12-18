@@ -3,7 +3,8 @@ import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel } from "./TvReel.tsx";
 import { useEffect } from "react";
-import { setVolume, startMusic, stopMusic, useVolumes } from "../lib/tvAudio.ts";
+import { startMusic, stopMusic } from "../lib/tvAudio.ts";
+import { VolumeControls } from "./VolumeControls.tsx";
 import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
@@ -46,30 +47,6 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
           </li>
         ))}
     </ol>
-  );
-}
-
-function VolumeControls() {
-  const vol = useVolumes();
-  const slider = (which: "reel" | "music", label: string) => (
-    <label className="vol">
-      <span>{label}</span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={Math.round(vol[which] * 100)}
-        onChange={(e) => setVolume(which, Number(e.target.value) / 100)}
-        aria-label={`${label} volume`}
-      />
-      <small>{Math.round(vol[which] * 100)}%</small>
-    </label>
-  );
-  return (
-    <div className="volumes">
-      {slider("reel", "reel")}
-      {slider("music", "music")}
-    </div>
   );
 }
 

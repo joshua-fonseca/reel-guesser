@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { socket } from "../lib/game.ts";
 import { estimate } from "../lib/estimate.ts";
+import { VolumeControls } from "./VolumeControls.tsx";
 import { MAX_PLAYERS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type Settings } from "../../shared/types.ts";
 
 /**
@@ -132,6 +133,7 @@ export function TvLobby({ v }: { v: LobbyView }) {
         </button>
         {err && <p className="error">{err}</p>}
       </section>
+      <VolumeControls />
     </main>
   );
 }

@@ -1,6 +1,7 @@
 // Socket-level end-to-end test / play-test helper.
 //   npx tsx test/bots.ts <url> e2e            → 20 bots play a full fast game, asserts results
 //   npx tsx test/bots.ts <url> join CODE [n]  → n bots join a lobby you created in the browser and play along
+// The server for e2e should run with SKIP_REEL_CHECK=1, or it drops the bots' made-up reels as "deleted".
 //   BOT_REELS="code1,code2" npx tsx test/bots.ts …  → bots submit those real reel codes instead of made-up ones
 import { io, type Socket } from "socket.io-client";
 import type { LobbyView } from "../shared/types.ts";
