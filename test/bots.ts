@@ -37,9 +37,13 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
       votingOn = v.round.index; // one vote per round, even if more state updates arrive while we wait
       const others = v.players.filter((p) => p.id !== bot.id);
       const pick = others[Math.floor(Math.random() * others.length)];
-      // BOT_VOTE_DELAY_MS slows voting down, e.g. to watch the TV's voting screen.
-      const delay = Number(process.env.BOT_VOTE_DELAY_MS) || 50 + Math.random() * 300;
-      setTimeout(() => s.emit("vote", pick.id), delay);
+      // BOT_VOTE_DELAY_MS slows voting down (each bot votes at a random time up to it), e.g. to watch the TV's voting screen.
+      const delay = (Number(process.env.BOT_VOTE_DELAY_MS) || 350) * Math.random();
+      setTimeout(() => {
+        s.emit("vote", pick.id);
+        // Most bots also 👍 or 👎 the reel (for the end-of-game awards).
+        if (Math.random() < 0.8) s.emit("react", Math.random() < 0.6 ? 1 : -1);
+      }, delay);
     }
   });
   return new Promise((res) => s.on("connect", () => res(bot)));
@@ -159,7 +163,10 @@ if (mode === "join") {
   assert(!sawOwnerLeak, "owner never sent before reveal");
   const total = host.v!.players.reduce((a, p) => a + p.score, 0);
   console.log("scores:", host.v!.players.map((p) => `${p.name}:${p.score}`).join(" "));
-  assert(total > 0 && host.v!.players.every((p) => p.score % 100 === 0), "scores are multiples of 100");
+  assert(total > 0 && host.v!.players.every((p) => Number.isInteger(p.score) && p.score >= 0), "scores are whole, non-negative numbers (guesses + owner points)");
+  const awards = host.v!.awards ?? [];
+  console.log("awards:", awards.map((a) => `${a.title}: ${a.playerIds.length} winner(s) with ${a.count}`).join(" | "));
+  assert(awards.some((a) => a.key === "voted") && awards.some((a) => a.key === "based"), "end-of-game awards are given out");
 
   host.s.emit("backToLobby");
   await sleep(200);

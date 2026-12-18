@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Lobby, buildRounds, makeCode, CODE_ALPHABET, GameError, scoreFor } from "../server/lobby.ts";
+import { Lobby, buildRounds, makeCode, CODE_ALPHABET, GameError, scoreFor, ownerPoints, spreadOut, MAX_RUN } from "../server/lobby.ts";
 import { MAX_PLAYERS, type Reel } from "../shared/types.ts";
 
 const reels = (prefix: string, n: number): Reel[] => Array.from({ length: n }, (_, i) => ({ code: `${prefix}code${i}`, kind: "reel" }));
@@ -116,10 +116,10 @@ describe("start + settings", () => {
   it("reroll phase lasts rerollSeconds and caps picks at reelsPerPlayer", () => {
     lobby.start(TV, t);
     expect(lobby.phase).toBe("reroll");
-    expect(lobby.deadline).toBe(t + 60_000);
+    expect(lobby.deadline).toBe(t + 30_000);
     lobby.setPicks("p0", reels("a", 30));
     expect(lobby.players.get("p0")!.picks).toHaveLength(10);
-    expect(lobby.tick(t + 59_000)).toBe(false);
+    expect(lobby.tick(t + 29_000)).toBe(false);
     lobby.setPicks("p1", reels("b", 10));
     advance();
     expect(lobby.phase).toBe("watch");
@@ -154,7 +154,8 @@ describe("rounds", () => {
     expect(lobby.phase).toBe("reveal"); // everyone eligible voted → early reveal
     expect(lobby.players.get(voters[0])!.score).toBe(100);
     expect(lobby.players.get(voters[1])!.score).toBe(0);
-    expect(lobby.players.get(owner)!.score).toBe(0);
+    expect(lobby.players.get(owner)!.score).toBe(50); // 1 of 2 voters named the owner
+    expect(lobby.gains[owner]).toBe(50);
     // reveal waits for the host
     expect(lobby.deadline).toBeNull();
     expect(lobby.tick(t + 60_000)).toBe(false);
@@ -164,15 +165,28 @@ describe("rounds", () => {
     expect(lobby.roundIndex).toBe(1);
   });
 
-  it("the TV only gets a vote count, never who has voted (owners never vote)", () => {
+  it("who has voted: the owner (who never votes) lights up with a random real vote, so it can't be spotted", () => {
     toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
-    advance();
     const owner = lobby.rounds[0].ownerIds[0];
-    const voter = ["p0", "p1", "p2"].find((p) => p !== owner)!;
-    lobby.vote(voter, owner, t);
-    const r = lobby.view(TV, t).round!;
-    expect(r.votedCount).toBe(1);
-    expect(JSON.stringify(r)).not.toContain(voter);
+    const [v1, v2] = ["p0", "p1", "p2"].filter((p) => p !== owner);
+    expect(lobby.view(TV, t).round!.voted).toBeUndefined(); // watch: nothing yet
+    lobby.rand = () => 0; // owner shows after the 1st real vote
+    advance();
+    expect(lobby.view(TV, t).round!.voted).toEqual([]);
+    lobby.vote(v1, owner, t);
+    expect(lobby.view(TV, t).round!.voted).toEqual([v1, owner].sort());
+    expect(lobby.view(v2, t).round!.voted).toEqual([v1, owner].sort());
+  });
+
+  it("…or later: with a high roll the owner waits for the 2nd real vote", () => {
+    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
+    const owner = lobby.rounds[0].ownerIds[0];
+    const [v1] = ["p0", "p1", "p2"].filter((p) => p !== owner);
+    lobby.rand = () => 0.99;
+    advance();
+    lobby.vote(v1, owner, t);
+    expect(lobby.view(TV, t).round!.voted).toEqual([v1]);
+    expect(lobby.ownerShowsAfter.get(owner)).toBe(2);
   });
 
   it("does not leak the owner before reveal", () => {
@@ -199,6 +213,9 @@ describe("rounds", () => {
     lobby.vote("p2", "p1", t);
     expect(lobby.phase).toBe("reveal"); // p2 is the only eligible voter
     expect(lobby.players.get("p2")!.score).toBe(100);
+    // both owners were "guessed" (either name counts), so both get the full owner points
+    expect(lobby.players.get("p0")!.score).toBe(100);
+    expect(lobby.players.get("p1")!.score).toBe(100);
   });
 
   it("ends in results after the last round, host can return to lobby and replay", () => {
@@ -275,6 +292,120 @@ describe("buildRounds cap", () => {
     const r = buildRounds(players, 30);
     expect(r).toHaveLength(30);
     for (const id of ["a", "b", "c"]) expect(r.filter((x) => x.ownerIds[0] === id)).toHaveLength(10);
+  });
+});
+
+describe("reactions and awards", () => {
+  const TVID = TV;
+  beforeEach(() => setup(4));
+  const playRound = (votes: Record<string, string>, reacts: Record<string, number>) => {
+    const owner = lobby.rounds[lobby.roundIndex].ownerIds[0];
+    lobby.tick(lobby.deadline!); // watch → guess
+    for (const [k, v] of Object.entries(votes)) lobby.vote(k, v === "OWNER" ? owner : v, t);
+    for (const [k, r] of Object.entries(reacts)) lobby.react(k, r);
+    return owner;
+  };
+
+  it("react: only after voting (or in the reveal), never on your own reel, can be changed or taken back", () => {
+    lobby.start(TVID, t);
+    for (const i of [0, 1, 2, 3]) lobby.setPicks(`p${i}`, [{ code: `c${i}xxxxxx`, kind: "reel" }]);
+    lobby.tick(lobby.deadline!); // reroll → watch
+    const owner = lobby.rounds[0].ownerIds[0];
+    const [a, b, c] = ["p0", "p1", "p2", "p3"].filter((p) => p !== owner);
+    lobby.react(a, 1); // watch: not yet
+    expect(lobby.reactions.size).toBe(0);
+    lobby.tick(lobby.deadline!); // guess
+    lobby.react(a, 1); // hasn't voted yet
+    expect(lobby.reactions.size).toBe(0);
+    lobby.vote(a, owner, t);
+    lobby.react(a, 1);
+    lobby.react(owner, -1); // own reel: ignored
+    expect([...lobby.reactions]).toEqual([[a, 1]]);
+    expect(lobby.view(a, t).round!.myReaction).toBe(1);
+    expect(lobby.view(b, t).round!.myReaction).toBe(0);
+    lobby.react(a, -1); // changed mind
+    lobby.vote(b, a, t);
+    lobby.vote(c, a, t); // → reveal
+    expect(lobby.phase).toBe("reveal");
+    lobby.react(c, -1); // still open in the reveal
+    lobby.react(b, 5); // nonsense: ignored
+    lobby.react(a, 0); // taken back
+    expect([...lobby.reactions]).toEqual([[c, -1]]);
+    lobby.next(TVID, t); // credited to the owner
+    expect(lobby.reactions.size).toBe(0);
+    expect(lobby.players.get(owner)!.dislikes).toBe(1);
+    expect(lobby.players.get(owner)!.likes).toBe(0);
+    expect(lobby.players.get(a)!.wrongVotes).toBe(2); // b and c named a, wrongly
+  });
+
+  it("awards go to the most wrongly-named, most liked and most disliked; ties share; zero means no award", () => {
+    lobby.start(TVID, t);
+    for (const i of [0, 1, 2, 3]) lobby.setPicks(`p${i}`, [{ code: `c${i}xxxxxx`, kind: "reel" }]);
+    lobby.tick(lobby.deadline!);
+    const o1 = playRound({}, {}); // nobody votes: times out
+    lobby.tick(lobby.deadline!);
+    const others = ["p0", "p1", "p2", "p3"].filter((p) => p !== o1);
+    lobby.react(others[0], 1);
+    lobby.react(others[1], 1);
+    lobby.endGame(TVID); // credits the reveal's reactions
+    expect(lobby.phase).toBe("results");
+    const awards = lobby.view(TVID, t).awards!;
+    expect(awards.map((a) => a.key)).toEqual(["based"]); // no wrong votes, no dislikes → no award
+    expect(awards[0]).toMatchObject({ title: "most based fyp", playerIds: [o1], count: 2 });
+    // a new game starts everyone from zero
+    lobby.backToLobby(TVID);
+    lobby.start(TVID, t);
+    expect(lobby.players.get(o1)!.likes).toBe(0);
+  });
+
+  it("ties share an award", () => {
+    lobby.players.get("p1")!.dislikes = 3;
+    lobby.players.get("p2")!.dislikes = 3;
+    lobby.players.get("p3")!.dislikes = 1;
+    expect(lobby.awards()).toEqual([{ key: "vile", title: "most vile fyp", count: 3, playerIds: ["p1", "p2"] }]);
+  });
+});
+
+it("owner points: 100 × the share of votes that named the owner", () => {
+  expect(ownerPoints(0, 4)).toBe(0);
+  expect(ownerPoints(1, 4)).toBe(25);
+  expect(ownerPoints(2, 4)).toBe(50);
+  expect(ownerPoints(4, 4)).toBe(100);
+  expect(ownerPoints(1, 3)).toBe(33);
+  expect(ownerPoints(0, 0)).toBe(0); // nobody voted
+});
+
+describe("no long runs", () => {
+  const longestRun = (rounds: { ownerIds: string[] }[]) => {
+    let best = 0;
+    const run = new Map<string, number>();
+    for (const r of rounds) {
+      for (const id of [...run.keys()]) if (!r.ownerIds.includes(id)) run.delete(id);
+      for (const o of r.ownerIds) { run.set(o, (run.get(o) ?? 0) + 1); best = Math.max(best, run.get(o)!); }
+    }
+    return best;
+  };
+  it(`never more than ${MAX_RUN} of one player's reels in a row (2 players, 10 each, 500 games)`, () => {
+    const players = [{ id: "a", picks: reels("a", 10) }, { id: "b", picks: reels("b", 10) }];
+    for (let g = 0; g < 500; g++) {
+      const r = buildRounds(players, 0);
+      expect(r).toHaveLength(20);
+      expect(longestRun(r)).toBeLessThanOrEqual(MAX_RUN);
+    }
+  });
+  it("also holds with a round cap and with shared likes", () => {
+    const shared: Reel = { code: "SHAREDxx", kind: "reel" };
+    const players = ["a", "b", "c"].map((id) => ({ id, picks: [...reels(id, 15), shared] }));
+    for (let g = 0; g < 200; g++) {
+      expect(longestRun(buildRounds(players, 0))).toBeLessThanOrEqual(MAX_RUN);
+      expect(longestRun(buildRounds(players, 12))).toBeLessThanOrEqual(MAX_RUN);
+    }
+  });
+  it("keeps every reel, and does its best when it can't be done", () => {
+    const lopsided = [...reels("a", 10).map((r) => ({ ...r, ownerIds: ["a"] })), ...reels("b", 1).map((r) => ({ ...r, ownerIds: ["b"] }))];
+    const out = spreadOut(lopsided);
+    expect(out).toHaveLength(11);
+    expect(new Set(out.map((r) => r.code)).size).toBe(11);
   });
 });
 

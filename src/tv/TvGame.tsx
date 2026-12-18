@@ -5,7 +5,7 @@ import { TvReel, type ReelPhase } from "./TvReel.tsx";
 import { useEffect, type CSSProperties } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
-import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
+import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
@@ -75,8 +75,8 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   }
   const alsoVoted = [...wrongBy]
     .flatMap(([id, by]) => (byId.get(id) ? [[byId.get(id)!, by] as const] : []))
-    .sort((a, b) => b[1].length - a[1].length);
-  const noVote = voters.filter((p) => !r.votes?.[p.id]);
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 3); // only the top 3, so big lobbies stay short
 
   return (
     <main className="tv tv-round">
@@ -105,6 +105,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
               <TimerBar deadline={v.deadline} offset={offset} label="watch closely" />
             )}
             <p className="hint">voting opens on your phones when the timer runs out.</p>
+            <VotedGrid v={v} />
           </>
         )}
 
@@ -112,10 +113,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
           <>
             <h1>vote now!</h1>
             <TimerBar deadline={v.deadline} offset={offset} label="on your phones" />
-            {/* Just a count: showing WHO hasn't voted would point at the owner, who never votes. */}
-            <div className="vote-count">
-              <b>{r.votedCount}</b> <small>voted</small>
-            </div>
+            <VotedGrid v={v} />
           </>
         )}
 
@@ -123,10 +121,12 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
           <>
             <div className="liked-by">
               <span className="liked-by-label">liked by</span>
-              {owners.map((o) => (
+              {owners.map((o, i) => (
                 <span key={o.id} className="liked-by-owner">
                   <Avatar a={o.avatar} />
                   <b>{o.name}</b>
+                  {(r.gains?.[o.id] ?? 0) > 0 && <small className="owner-pts">+{r.gains![o.id]}</small>}
+                  {i < owners.length - 1 && <span className="comma">,</span>}
                 </span>
               ))}
             </div>
@@ -135,16 +135,21 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
               {right.length ? (
                 <>
                   <b className="pts">{ptsLabel}</b>
-                  {right.map((p) => <Who key={p.id} p={p} />)}
+                  {right.map((p, i) => (
+                    <span key={p.id} className="who">
+                      <Who p={p} />
+                      {i < right.length - 1 && <span className="comma">,</span>}
+                    </span>
+                  ))}
                 </>
               ) : (
                 <span className="nobody">nobody got it</span>
               )}
             </div>
-            <div className="reveal-body" style={{ "--rows": alsoVoted.length + (noVote.length ? 1 : 0) } as CSSProperties}>
-              {(alsoVoted.length > 0 || noVote.length > 0) && (
+            <div className="reveal-body" style={{ "--rows": alsoVoted.length } as CSSProperties}>
+              {alsoVoted.length > 0 && (
                 <div className="reveal-votes">
-                  <h2>people also voted for:</h2>
+                  <h2>players also voted for:</h2>
                   <ul className="also-voted">
                     {alsoVoted.map(([target, by]) => (
                       <li key={target.id}>
@@ -156,13 +161,6 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
                         <span className="by">{by.map((p) => <Who key={p.id} p={p} />)}</span>
                       </li>
                     ))}
-                    {noVote.length > 0 && (
-                      <li className="no-vote">
-                        <span className="target">no vote</span>
-                        <span className="by-label" />
-                        <span className="by">{noVote.map((p) => <Who key={p.id} p={p} />)}</span>
-                      </li>
-                    )}
                   </ul>
                 </div>
               )}
@@ -208,7 +206,8 @@ export function TvResults({ v }: { v: LobbyView }) {
           <b>{list[0].name}</b> knows you all too well.
         </p>
       )}
-      <ol className={`board final${list.length > 8 ? " two-col" : ""}`} style={{ "--half": Math.ceil(list.length / 2) } as CSSProperties}>
+      <Awards v={v} />
+      <ol className={`board final${list.length > 5 ? " two-col" : ""}`} style={{ "--half": Math.ceil(list.length / 2) } as CSSProperties}>
         {list.map((p, i) => (
           <li key={p.id}>
             <span className="rank">{medals[i] ?? i + 1}</span>
@@ -222,6 +221,62 @@ export function TvResults({ v }: { v: LobbyView }) {
         back to lobby
       </button>
     </main>
+  );
+}
+
+const AWARD_COUNT: Record<Award["key"], (n: number) => string> = {
+  voted: (n) => `people voted for them on others' reels ${n} ${n === 1 ? "time" : "times"}`,
+  based: (n) => `${n} 👍`,
+  vile: (n) => `${n} 👎`,
+};
+
+/** The end-of-game awards: most voted for (wrongly), most liked and most disliked reels. */
+function Awards({ v }: { v: LobbyView }) {
+  const byId = new Map(v.players.map((p) => [p.id, p]));
+  if (!v.awards?.length) return null;
+  return (
+    <ul className="awards">
+      {v.awards.map((a) => {
+        const winners = a.playerIds.map((id) => byId.get(id)).filter(Boolean) as PublicPlayer[];
+        return (
+          <li key={a.key}>
+            <small>🏆 {a.title}</small>
+            <span className="award-who">
+              {winners.map((p, i) => (
+                <span key={p.id} className="who">
+                  <Who p={p} />
+                  {i < winners.length - 1 && <span className="comma">,</span>}
+                </span>
+              ))}
+            </span>
+            <small className="award-count">
+              {AWARD_COUNT[a.key](a.count)}
+            </small>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Everyone in the lobby as a tile, greyed out until they vote. The owner never votes; the
+ * server lights them up at the moment of a random real vote, so the grid can't give them away.
+ */
+function VotedGrid({ v }: { v: LobbyView }) {
+  const voted = new Set(v.round?.voted ?? []);
+  return (
+    <section className="who-voted">
+      <h2>players that voted</h2>
+      <ul className="voted-grid">
+        {v.players.map((p) => (
+          <li key={p.id} className={voted.has(p.id) ? "lit" : ""}>
+            <Avatar a={p.avatar} />
+            <span className="nm">{p.name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

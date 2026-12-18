@@ -173,12 +173,14 @@ function socketsOf(code: string, playerId: string): Socket[] {
  * Before a round's watch clock starts, make sure its video is ready so the TV can
  * autoplay it from the first second. Gives up after VIDEO_WAIT_MS and falls back to the embed.
  */
-const holding = new WeakMap<Lobby, string>(); // "gameId:roundIndex" we're already waiting on
+// "gameId:roundIndex:code" we're already waiting on. The code matters: when a dead reel is
+// dropped, the next reel moves into the same roundIndex and must get its own wait.
+const holding = new WeakMap<Lobby, string>();
 
 function holdForVideo(lobby: Lobby): void {
   const idx = lobby.roundIndex;
   const code = lobby.rounds[idx]?.code;
-  const key = `${lobby.gameId}:${idx}`;
+  const key = `${lobby.gameId}:${idx}:${code}`;
   if (!code || holding.get(lobby) === key) return;
   holding.set(lobby, key);
   const timeout = new Promise<null>((r) => setTimeout(() => r(null), VIDEO_WAIT_MS));
@@ -339,6 +341,7 @@ io.on("connection", (socket) => {
   socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
   socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));
   socket.on("vote", (target) => act((l, me) => l.vote(me, String(target), Date.now())));
+  socket.on("react", (r) => act((l, me) => l.react(me, Number(r))));
   socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
   socket.on("next", () => act((l, me) => l.next(me, Date.now())));
   socket.on("endGame", () => act((l, me) => l.endGame(me)));

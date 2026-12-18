@@ -6,6 +6,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   SETTING_LIMITS,
+  type Award,
   type LobbyView,
   type Phase,
   type PublicPlayer,
@@ -32,6 +33,10 @@ interface Player {
   score: number;
   streak: number;
   joinedAt: number;
+  // For the end-of-game awards:
+  wrongVotes: number; // times someone guessed you on a reel that wasn't yours
+  likes: number; // 👍 on your reels
+  dislikes: number; // 👎 on your reels
 }
 
 export interface Round {
@@ -87,7 +92,7 @@ export function buildRounds(players: { id: string; picks: Reel[] }[], maxRounds:
     }
   }
   const all = [...byCode.values()];
-  if (!maxRounds || maxRounds >= all.length) return shuffle(all, rand);
+  if (!maxRounds || maxRounds >= all.length) return spreadOut(all, rand);
 
   // Round-robin draw: each player's own reels in random order, take one per player per pass.
   const queues = shuffle(players, rand).map((p) => shuffle(p.picks.map((r) => r.code), rand));
@@ -100,7 +105,42 @@ export function buildRounds(players: { id: string; picks: Reel[] }[], maxRounds:
       if (chosen.size >= maxRounds) break;
     }
   }
-  return shuffle(all.filter((r) => chosen.has(r.code)), rand);
+  return spreadOut(all.filter((r) => chosen.has(r.code)), rand);
+}
+
+/** The most reels in a row that can belong to the same player. */
+export const MAX_RUN = 3;
+
+/**
+ * Random order in which no player owns more than MAX_RUN reels in a row. Built greedily:
+ * walk a shuffled list, always taking the first reel that keeps every run short. Tries a
+ * few times; if the picks are too lopsided for it to be possible (one player owns almost
+ * everything), keeps the order with the fewest too-long runs.
+ */
+export function spreadOut(rounds: Round[], rand = Math.random): Round[] {
+  let best: Round[] = [];
+  let bestBreaks = Infinity;
+  for (let attempt = 0; attempt < 30 && bestBreaks > 0; attempt++) {
+    const left = shuffle(rounds, rand);
+    const out: Round[] = [];
+    const run = new Map<string, number>(); // player → reels of theirs in a row, ending now
+    let breaks = 0;
+    while (left.length) {
+      let i = left.findIndex((r) => r.ownerIds.every((o) => (run.get(o) ?? 0) < MAX_RUN));
+      if (i < 0) { i = 0; breaks++; }
+      const [r] = left.splice(i, 1);
+      for (const id of [...run.keys()]) if (!r.ownerIds.includes(id)) run.delete(id);
+      for (const o of r.ownerIds) run.set(o, (run.get(o) ?? 0) + 1);
+      out.push(r);
+    }
+    if (breaks < bestBreaks) { best = out; bestBreaks = breaks; }
+  }
+  return best;
+}
+
+/** Points for owning a reel: 100 × the share of votes that named you (no speed bonus). */
+export function ownerPoints(correctVotes: number, totalVotes: number): number {
+  return totalVotes ? Math.round((100 * correctVotes) / totalVotes) : 0;
 }
 
 export function scoreFor(correct: boolean, answeredAt: number, guessStart: number, guessMs: number, speedBonus: boolean): number {
@@ -122,6 +162,15 @@ export class Lobby {
   roundIndex = -1;
   votes = new Map<string, Vote>();
   guessStart = 0;
+  /**
+   * Owners never vote, so a "who has voted" list would give them away. Instead each owner
+   * shows as voted once this many real votes are in, a number picked at random when voting
+   * opens, so on the TV they light up at the same moment as some real voter.
+   */
+  ownerShowsAfter = new Map<string, number>();
+  rand: () => number = Math.random;
+  /** 👍 (1) / 👎 (-1) on the current reel, by player. Credited to its owners when the round ends. */
+  reactions = new Map<string, 1 | -1>();
   gains: Record<string, number> = {};
   notice?: string;
   lastActive: number;
@@ -174,6 +223,9 @@ export class Lobby {
       picks: [],
       score: 0,
       streak: 0,
+      wrongVotes: 0,
+      likes: 0,
+      dislikes: 0,
       joinedAt: now,
     });
     return id;
@@ -233,6 +285,7 @@ export class Lobby {
       p.picks = [];
       p.score = 0;
       p.streak = 0;
+      p.wrongVotes = p.likes = p.dislikes = 0;
     }
     this.rounds = [];
     this.roundIndex = -1;
@@ -265,6 +318,7 @@ export class Lobby {
   endGame(by: string): void {
     this.requireHost(by);
     if (this.phase === "lobby") return;
+    this.creditReactions();
     this.phase = "results";
     this.deadline = null;
     this.waitingForVideo = false;
@@ -308,6 +362,56 @@ export class Lobby {
     if (this.eligibleVoters().every((v) => this.votes.has(v))) this.toReveal(now);
   }
 
+  private pickOwnerDecoys(): void {
+    const n = Math.max(1, this.eligibleVoters().length);
+    this.ownerShowsAfter = new Map((this.rounds[this.roundIndex]?.ownerIds ?? []).map((id) => [id, 1 + Math.floor(this.rand() * n)]));
+  }
+
+  /** Who shows as "voted" on the TV: real voters, plus owners at their random moment. */
+  votedIds(): string[] {
+    const owners = [...this.ownerShowsAfter].filter(([, after]) => this.votes.size >= after).map(([id]) => id);
+    return [...this.votes.keys(), ...owners].sort(); // sorted: arrival order would give owners away too
+  }
+
+  /**
+   * Like or dislike the current reel ("for the awards at the end"). Open once you've voted,
+   * and through the reveal. Not on your own reel. `0` takes it back.
+   */
+  react(id: string, reaction: number): void {
+    const round = this.rounds[this.roundIndex];
+    if (!round || !this.players.has(id) || round.ownerIds.includes(id)) return;
+    if (!(this.phase === "reveal" || (this.phase === "guess" && this.votes.has(id)))) return;
+    if (reaction === 1 || reaction === -1) this.reactions.set(id, reaction);
+    else if (reaction === 0) this.reactions.delete(id);
+  }
+
+  private creditReactions(): void {
+    const round = this.rounds[this.roundIndex];
+    if (round) {
+      for (const r of this.reactions.values()) {
+        for (const id of round.ownerIds) {
+          const p = this.players.get(id);
+          if (p) r === 1 ? p.likes++ : p.dislikes++;
+        }
+      }
+    }
+    this.reactions = new Map();
+  }
+
+  /** The end-of-game awards. Ties share an award; an award nobody earned is left out. */
+  awards(): Award[] {
+    const list = [...this.players.values()];
+    const make = (key: Award["key"], title: string, count: (p: Player) => number): Award | null => {
+      const best = Math.max(0, ...list.map(count));
+      return best > 0 ? { key, title, count: best, playerIds: list.filter((p) => count(p) === best).map((p) => p.id) } : null;
+    };
+    return [
+      make("voted", "most voted for", (p) => p.wrongVotes),
+      make("based", "most based fyp", (p) => p.likes),
+      make("vile", "most vile fyp", (p) => p.dislikes),
+    ].filter((a): a is Award => a !== null);
+  }
+
   private eligibleVoters(): string[] {
     const round = this.rounds[this.roundIndex];
     return [...this.players.values()].filter((p) => p.connected && !round?.ownerIds.includes(p.id)).map((p) => p.id);
@@ -326,6 +430,7 @@ export class Lobby {
         this.phase = "guess";
         this.guessStart = now;
         this.deadline = now + this.settings.guessSeconds * 1000;
+        this.pickOwnerDecoys();
         if (this.eligibleVoters().length === 0) this.toReveal(now);
         break;
       case "guess":
@@ -351,6 +456,7 @@ export class Lobby {
   }
 
   private nextRound(now: number): void {
+    this.creditReactions();
     this.roundIndex++;
     this.votes = new Map();
     this.gains = {};
@@ -403,6 +509,21 @@ export class Lobby {
       p.score += pts;
       this.gains[p.id] = pts;
     }
+    // "Most voted for" award: someone was named on a reel that wasn't theirs.
+    for (const v of this.votes.values()) {
+      const t = this.players.get(v.target);
+      if (t && !round.ownerIds.includes(v.target)) t.wrongVotes++;
+    }
+    // Owners score too: the more people who guessed it was theirs, the more they get.
+    const cast = [...this.votes.values()];
+    const named = cast.filter((v) => round.ownerIds.includes(v.target)).length;
+    for (const id of round.ownerIds) {
+      const p = this.players.get(id);
+      if (!p) continue;
+      const pts = ownerPoints(named, cast.length);
+      p.score += pts;
+      this.gains[id] = pts;
+    }
     this.phase = "reveal";
     this.deadline = null; // the host presses Next
   }
@@ -435,6 +556,7 @@ export class Lobby {
       deadline: this.deadline,
       serverNow: now,
       notice: this.notice,
+      ...(this.phase === "results" ? { awards: this.awards() } : {}),
       round: inRound
         ? {
             index: this.roundIndex,
@@ -444,7 +566,9 @@ export class Lobby {
             creator: round.creator,
             isYours: round.ownerIds.includes(forId),
             votedCount: this.votes.size,
+            ...(this.phase === "guess" ? { voted: this.votedIds() } : {}),
             myVote: this.votes.get(forId)?.target ?? null,
+            myReaction: this.reactions.get(forId) ?? 0,
             ...(this.phase === "reveal"
               ? {
                   ownerIds: round.ownerIds,

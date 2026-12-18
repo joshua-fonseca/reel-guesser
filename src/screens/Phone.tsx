@@ -2,6 +2,7 @@
 import { leaveLobby, socket } from "../lib/game.ts";
 import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
+import type { ReactNode } from "react";
 import type { LobbyView } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 
@@ -73,15 +74,15 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
         </main>
       );
     if (r.myVote) {
+      // Voted: the screen splits into 👍 (top) and 👎 (bottom) for the end-of-game awards.
       const p = byId.get(r.myVote);
       return (
-        <main className="page phone-center">
-          <Me v={v} />
-          <small>locked in</small>
-          <Avatar a={p?.avatar} className="huge" />
-          <h1>{p?.name}</h1>
+        <ReactSplit v={v}>
+          <small>
+            locked in: <Avatar a={p?.avatar} /> {p?.name}
+          </small>
           <TimerBar deadline={v.deadline} offset={offset} />
-        </main>
+        </ReactSplit>
       );
     }
     return (
@@ -110,7 +111,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
     const total = Object.keys(r.votes ?? {}).length;
     return (
       <main className="result neutral">
-        <div className="result-big">😳</div>
+        <div className="result-big">{gain > 0 ? `+${gain}` : "😳"}</div>
         <h1>that was yours</h1>
         <p>
           {total - fooled} of {total} guessed you
@@ -119,14 +120,44 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
       </main>
     );
   }
+  // The 👍/👎 split stays up through the reveal (so there's time to react); the middle
+  // turns into your result, Kahoot colours and all. It goes when the next reel starts.
   const right = gain > 0;
   return (
-    <main className={`result ${right ? "right" : "wrong"}`}>
+    <ReactSplit v={v} className={`result-mid ${right ? "right" : "wrong"}`}>
       <div className="result-big">{right ? `+${gain}` : r.myVote ? "✕" : "⏱"}</div>
-      <h1>{right ? "correct!" : r.myVote ? "nope" : "too slow"}</h1>
-      <p>it was {owners}</p>
-      <Me v={v} />
+      <b>{right ? "correct!" : r.myVote ? "nope" : "too slow"}</b>
+      <small>it was {owners}</small>
+    </ReactSplit>
+  );
+}
+
+/** 👍 fills the top half of the screen, 👎 the bottom half, with `children` in a strip between. */
+function ReactSplit({ v, className = "", children }: { v: LobbyView; className?: string; children: ReactNode }) {
+  return (
+    <main className="react-split">
+      <ReactButton v={v} value={1} />
+      <div className={`react-mid ${className}`}>
+        {children}
+        <p className="react-hint">do you like this reel? (for awards at the end)</p>
+      </div>
+      <ReactButton v={v} value={-1} />
     </main>
+  );
+}
+
+/** 👍 or 👎 on the current reel; pressing the one you already picked takes it back. */
+function ReactButton({ v, value }: { v: LobbyView; value: 1 | -1 }) {
+  const on = v.round?.myReaction === value;
+  return (
+    <button
+      className={`react ${value === 1 ? "up" : "down"}${on ? " on" : ""}`}
+      aria-pressed={on}
+      aria-label={value === 1 ? "like this reel" : "dislike this reel"}
+      onClick={() => socket.emit("react", on ? 0 : value)}
+    >
+      {value === 1 ? "👍" : "👎"}
+    </button>
   );
 }
 
@@ -141,6 +172,13 @@ export function PhoneResults({ v }: { v: LobbyView }) {
       <p className="hint">
         {me?.score} points · results are on the TV
       </p>
+      {(v.awards ?? [])
+        .filter((a) => a.playerIds.includes(v.you))
+        .map((a) => (
+          <p key={a.key} className="my-award">
+            🏆 {a.title}
+          </p>
+        ))}
       <button className="link" onClick={leaveLobby}>
         leave
       </button>

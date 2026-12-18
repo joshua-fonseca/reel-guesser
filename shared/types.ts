@@ -23,9 +23,9 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   reelsPerPlayer: 10,
-  rerollSeconds: 60,
+  rerollSeconds: 30,
   watchSeconds: 10,
-  guessSeconds: 15,
+  guessSeconds: 5,
   maxRounds: 0,
   speedBonus: false,
 };
@@ -60,6 +60,8 @@ export interface RoundView {
   isYours: boolean; // you are (one of) the owners → you sit this one out
   votedCount: number; // how many have voted. Not WHO: owners never vote, so a list would give the answer away
   myVote: string | null;
+  myReaction: 1 | -1 | 0; // your 👍 / 👎 on this reel (for the awards)
+  voted?: string[]; // during "guess": who shows as voted. Owners appear at a random real vote's moment, so it can't give them away
   // Only filled in during "reveal" so nobody can peek at the answer over the network:
   ownerIds?: string[];
   votes?: Record<string, string>; // voterId → guessed playerId
@@ -67,6 +69,14 @@ export interface RoundView {
 }
 
 export type Role = "screen" | "player";
+
+/** An end-of-game award. Ties share it (several playerIds). */
+export interface Award {
+  key: "voted" | "based" | "vile";
+  title: string;
+  playerIds: string[];
+  count: number; // wrong votes / likes / dislikes it was won with
+}
 
 export interface LobbyView {
   code: string;
@@ -80,6 +90,7 @@ export interface LobbyView {
   serverNow: number; // for clock-offset correction
   round: RoundView | null;
   notice?: string;
+  awards?: Award[]; // only in "results"
 }
 
 // ---- socket protocol ----
@@ -97,6 +108,8 @@ export interface ClientToServer {
   start: (ack: Ack) => void;
   picks: (reels: Reel[]) => void;
   vote: (targetId: string) => void;
+  /** 👍 (1) / 👎 (-1) / take it back (0) on the current reel, for the end-of-game awards. */
+  react: (reaction: number) => void;
   skip: () => void;
   /** Host (TV) moves on from the reveal once everyone's ready. */
   next: () => void;
