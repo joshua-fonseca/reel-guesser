@@ -201,6 +201,7 @@ function holdForVideo(lobby: Lobby): void {
 function sync(lobby: Lobby): void {
   const now = Date.now();
   lobby.lastActive = now;
+  lobby.refreshOwners(now); // e.g. a voter left, so the "one voter left" rule may apply now
   for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", lobby.view(id, now));
 
   if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") {
@@ -213,8 +214,15 @@ function sync(lobby: Lobby): void {
 
   // An owner's tile on the "who voted" grid lights up on its own timer, so push an update then.
   clearTimeout(ownerTimers.get(lobby.code));
-  const light = lobby.nextOwnerLight(now);
-  if (light !== null) ownerTimers.set(lobby.code, setTimeout(() => lobby.phase === "guess" && sync(lobby), light - now + 20));
+  const light = lobby.nextOwnerLight();
+  if (light !== null)
+    ownerTimers.set(
+      lobby.code,
+      setTimeout(() => {
+        if (lobby.lightDueOwners(Date.now())) sync(lobby);
+        else if (lobby.phase === "guess") sync(lobby); // fired a hair early: re-arm
+      }, Math.max(0, light - now)),
+    );
 
   clearTimeout(timers.get(lobby.code));
   if (lobby.deadline !== null) {

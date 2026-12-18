@@ -47,16 +47,41 @@ Before joining, each phone imports its Instagram export. The guide on the phone 
 
 ```bash
 npm install
-npm start          # builds the site and starts the server on port 3000
+npm run tunnel     # builds the site, starts the server, and prints a link anyone can join from
 ```
 
-The server prints the address phones should use. Your import stays on your phone: only the
+The TV's QR code uses that link. Your import stays on your phone: only the
 reels you end up with after rerolling (shortcode + creator) are sent to the laptop, and they're
 kept in memory only.
 
-### Phones can't connect?
+### Playing (same room or online)
 
-The game runs inside WSL. Phones need to reach the laptop's Wi-Fi address on port 3000.
+Use the tunnel every time, whether everyone's on your Wi-Fi or some friends are joining from elsewhere:
+
+```bash
+npm run tunnel
+```
+
+This opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)
+(no account needed) and starts the game behind it. It prints a public `https://….trycloudflare.com` link once
+the link is live, and the TV's QR code uses it automatically.
+
+- The link changes every run, so send it fresh each game night.
+- Remote friends can't see your TV, so share it on a call (Discord, FaceTime…).
+- Needs `cloudflared` on the laptop. To install it (one file, no admin):
+  ```bash
+  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/cloudflared \
+    https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x ~/.local/bin/cloudflared
+  ```
+- Anyone with the link can open the site, but they still need the lobby code to join. They can't take
+  someone else's seat: each phone rejoins with a private token that's never shared.
+
+### Without the tunnel (same Wi-Fi only, optional)
+
+`npm start` alone also works when everyone's on the laptop's Wi-Fi, but only if phones can reach the laptop
+directly. If they can't, just use `npm run tunnel` instead.
+
+The game runs inside WSL, so for phones to reach the laptop directly they need its Wi-Fi address on port 3000.
 
 - In WSL's default NAT mode the server detects (via `wslinfo`) that its address is unreachable from other devices, prints no Wi-Fi address, and the TV asks you to use `npm run tunnel`. The tunnel is the easiest option even for a same-room game.
 - If the server prints a `192.168.x.x` address, WSL is in mirrored networking mode, so that part is already done.
@@ -69,27 +94,6 @@ The game runs inside WSL. Phones need to reach the laptop's Wi-Fi address on por
 - If it prints a `172.x` address, WSL is in NAT mode. Either add `networkingMode=mirrored` under `[wsl2]` in
   `%UserProfile%\.wslconfig` and run `wsl --shutdown`, or forward the port:
   `netsh interface portproxy add v4tov4 listenport=3000 connectaddress=<that 172.x ip> connectport=3000`.
-
-
-### Friends on other networks
-
-```bash
-npm run tunnel
-```
-
-This opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)
-(no account needed) and starts the game behind it. It prints a public `https://….trycloudflare.com` link once
-the link is live, and the TV's QR code uses it automatically. Friends in the room can use it too.
-
-- The link changes every run, so send it fresh each game night.
-- Remote friends can't see your TV, so share it on a call (Discord, FaceTime…).
-- Needs `cloudflared` on the laptop. To install it (one file, no admin):
-  ```bash
-  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/cloudflared \
-    https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x ~/.local/bin/cloudflared
-  ```
-- Anyone with the link can open the site, but they still need the lobby code to join. They can't take
-  someone else's seat: each phone rejoins with a private token that's never shared.
 
 ### Auto-playing reels on the TV (recommended)
 

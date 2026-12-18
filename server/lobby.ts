@@ -168,6 +168,10 @@ export class Lobby {
    * update as a real vote (whoever cast that vote would know which tile was the owner).
    */
   ownerShowsAt = new Map<string, number>();
+  /** Owners already showing as voted. Only `lightDueOwners` (the server's own timer) adds to it. */
+  litOwners = new Set<string>();
+  /** Owners whose moment was already pulled forward because only two voters were left. */
+  private pulledOwners = new Set<string>();
   rand: () => number = Math.random;
   /** 👍 (1) / 👎 (-1) on the current reel, by player. Credited to its owners when the round ends. */
   reactions = new Map<string, 1 | -1>();
@@ -360,29 +364,62 @@ export class Lobby {
     if (!this.players.has(id) || !this.players.has(target) || this.votes.has(id)) return;
     this.votes.set(id, { target, at: now });
     if (this.eligibleVoters().every((v) => this.votes.has(v))) this.toReveal(now);
+    else this.refreshOwners(now);
   }
 
   /** Each owner lights up somewhere between 15% and 60% of the way through voting. */
   private pickOwnerDecoys(now: number): void {
     const span = this.settings.guessSeconds * 1000;
     this.ownerShowsAt = new Map((this.rounds[this.roundIndex]?.ownerIds ?? []).map((id) => [id, now + Math.round(span * (0.15 + 0.45 * this.rand()))]));
+    this.litOwners = new Set();
+    this.pulledOwners = new Set();
+    this.refreshOwners(now);
   }
 
-  /** Who shows as "voted" on the TV: real voters, plus owners from their random moment. */
-  votedIds(now: number): string[] {
-    // Once only one real voter is left, the owners must already be lit, or that last voter
-    // would see a single grey tile besides their own: the owner.
-    const n = this.eligibleVoters().length;
-    const allButOne = n > 1 && this.votes.size >= n - 1;
-    const owners = [...this.ownerShowsAt].filter(([, at]) => allButOne || now >= at).map(([id]) => id);
-    return [...this.votes.keys(), ...owners].sort(); // sorted: arrival order would give owners away too
+  /**
+   * Keeps the owners ahead of the voting. The last voter must never be left with a single grey
+   * tile besides their own (it would be the owner), so once only two real voters are left, each
+   * owner's moment moves to a fraction of a second from now, lighting it on its own update.
+   * If the second-to-last vote still beats that, the owner lights with that vote: only the
+   * voter who cast it could tell, and they've already voted. Called after votes and on every
+   * sync (a voter leaving changes the count too).
+   */
+  refreshOwners(now: number): void {
+    if (this.phase !== "guess") return;
+    const voters = this.eligibleVoters();
+    const n = voters.length;
+    if (n < 2) return;
+    const voted = voters.filter((v) => this.votes.has(v)).length; // connected voters only
+    for (const [id, at] of this.ownerShowsAt) {
+      if (this.litOwners.has(id)) continue;
+      if (voted >= n - 1) this.litOwners.add(id);
+      else if (voted >= n - 2 && !this.pulledOwners.has(id)) {
+        this.pulledOwners.add(id);
+        this.ownerShowsAt.set(id, Math.min(at, now + 250 + Math.round(650 * this.rand())));
+      }
+    }
   }
 
-  /** The next moment an owner lights up on its own (so the server can send an update then). */
-  nextOwnerLight(now: number): number | null {
+  /** Lights the owners whose moment has come. The server calls this from its own timer, so an
+   *  owner never lights in the same update as a real vote. Returns true if any lit. */
+  lightDueOwners(now: number): boolean {
+    if (this.phase !== "guess") return false;
+    let any = false;
+    for (const [id, at] of this.ownerShowsAt)
+      if (!this.litOwners.has(id) && now >= at) ((any = true), this.litOwners.add(id));
+    return any;
+  }
+
+  /** Who shows as "voted" on the TV: real voters, plus the owners lit so far. */
+  votedIds(): string[] {
+    return [...this.votes.keys(), ...this.litOwners].sort(); // sorted: arrival order would give owners away too
+  }
+
+  /** When the next owner is due to light (so the server can set its timer), or null. */
+  nextOwnerLight(): number | null {
     if (this.phase !== "guess") return null;
-    const later = [...this.ownerShowsAt.values()].filter((at) => at > now);
-    return later.length ? Math.min(...later) : null;
+    const due = [...this.ownerShowsAt].filter(([id]) => !this.litOwners.has(id)).map(([, at]) => at);
+    return due.length ? Math.min(...due) : null;
   }
 
   /**
@@ -577,7 +614,7 @@ export class Lobby {
             kind: round.kind,
             creator: round.creator,
             isYours: round.ownerIds.includes(forId),
-            ...(this.phase === "guess" ? { voted: this.votedIds(now) } : {}),
+            ...(this.phase === "guess" ? { voted: this.votedIds() } : {}),
             myVote: this.votes.get(forId)?.target ?? null,
             myReaction: this.reactions.get(forId) ?? 0,
             ...(this.phase === "reveal"
