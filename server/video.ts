@@ -3,16 +3,35 @@
 //
 // Uses yt-dlp if it's installed on this machine (or YTDLP points at it). Without it,
 // every lookup returns null and the TV falls back to the Instagram embed (click to play).
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
-const BIN = process.env.YTDLP || "yt-dlp";
+/** YTDLP env var, else the install from "how to run.txt", else whatever is on PATH. */
+const BIN =
+  process.env.YTDLP ||
+  [join(homedir(), ".local/bin/yt-dlp"), join(homedir(), ".venvs/yt-dlp/bin/yt-dlp")].find((p) => existsSync(p)) ||
+  "yt-dlp";
 const TTL_MS = 60 * 60_000; // CDN links expire; re-resolve after an hour
 const FAIL_TTL_MS = 30_000; // a failed lookup (timeout, rate limit) is retried soon, not an hour later
 const MAX_CONCURRENT = 2; // yt-dlp runs at once
 const MAX_CACHE = 500;
 const CODE_RE = /^[A-Za-z0-9_-]{5,64}$/;
 
-let available: boolean | null = null; // unknown until first try
+let available: boolean | null = null; // unknown until checkVideoResolver() or the first try
+
+/** Check once at startup so the terminal says whether reels will autoplay. Returns yt-dlp's version, or null. */
+export function checkVideoResolver(): string | null {
+  try {
+    const v = execFileSync(BIN, ["--version"], { timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    available = true;
+    return v;
+  } catch {
+    available = false;
+    return null;
+  }
+}
 const cache = new Map<string, { url: string | null; at: number }>();
 const inflight = new Map<string, Promise<string | null>>();
 

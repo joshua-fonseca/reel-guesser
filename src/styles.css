@@ -183,10 +183,10 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .result { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 2rem 1.25rem; text-align: center; color: #fff; animation: pop .3s ease; }
 .result h1 { font-size: 2rem; font-weight: 400; }
 .result p { margin: 0; font-size: 1.1rem; opacity: .9; }
-.result .me-bar { color: #ffffffcc; max-width: 26rem; margin-top: 2rem; }
+.result .me-bar { color: inherit; opacity: .85; max-width: 26rem; margin-top: 2rem; }
 .result.right { background: #26890c; }
 .result.wrong { background: #e21b3c; }
-.result.neutral { background: var(--ink); color: var(--on-ink); }
+.result.neutral { background: #fff; color: #000; } /* high contrast in light and dark mode */
 .result-big { font-size: 5rem; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }

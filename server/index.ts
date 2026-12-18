@@ -9,7 +9,8 @@ import { execFileSync } from "node:child_process";
 import { Server, type Socket } from "socket.io";
 import { GameError, Lobby, makeCode } from "./lobby.ts";
 import type { ClientToServer, ServerToClient } from "../shared/types.ts";
-import { prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
+import { checkVideoResolver, prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
+const YTDLP_VERSION = checkVideoResolver();
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_LOBBIES = 200;
@@ -337,5 +338,10 @@ http.listen(PORT, "0.0.0.0", () => {
     console.log("    private to this computer, even for people on the same Wi-Fi.");
     console.log("    Stop this (Ctrl-C) and run   npm run tunnel   instead. Its link works for everyone.");
   }
+  console.log(
+    YTDLP_VERSION
+      ? `  Reels autoplay on the TV: yes (yt-dlp ${YTDLP_VERSION})`
+      : "  ⚠ Reels WON'T autoplay: yt-dlp isn't installed. See step 1 of \"how to run.txt\".",
+  );
   console.log("");
 });

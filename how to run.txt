@@ -20,6 +20,8 @@ Install yt-dlp (so reels play by themselves on the TV, with sound):
     mkdir -p ~/.local/bin && ln -sf ~/.venvs/yt-dlp/bin/yt-dlp ~/.local/bin/yt-dlp
 
     Check it worked:   yt-dlp --version
+    When the game starts it also prints  "Reels autoplay on the TV: yes".
+    If it says "Reels WON'T autoplay", yt-dlp isn't installed yet.
 
     Without yt-dlp the game still works, but the host has to click play
     on every reel.
