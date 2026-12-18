@@ -35,7 +35,7 @@ The TV (shared screen) next to what a phone shows at the same moment, through on
 | **Joining** | ![TV lobby with QR code and settings](screenshots/04-tv-lobby.png) | <img src="screenshots/03-phone-lobby.png" width="180" alt="Phone: joined the lobby"> |
 | **Picking reels** | ![TV during the reroll](screenshots/05-tv-reroll.png) | <img src="screenshots/06-phone-reroll.png" width="180" alt="Phone: reroll your hand of reels"> |
 | **Watching** | ![TV playing the reel](screenshots/07-tv-watch.png) | <img src="screenshots/08-phone-watch.png" width="180" alt="Phone: watch the TV"> |
-| **Voting** | ![TV while phones vote](screenshots/10-tv-vote.png) | <img src="screenshots/09-phone-vote.png" width="180" alt="Phone: who liked this?"> <img src="screenshots/15-phone-react.png" width="180" alt="Phone after voting: thumbs up or down"> |
+| **Voting** | ![TV while phones vote](screenshots/10-tv-vote.png) | <img src="screenshots/09-phone-vote.png" width="180" alt="Phone: who liked this?"> <img src="screenshots/15-phone-react.png" width="180" alt="Phone after voting: Yeah! or Nah!"> <img src="screenshots/18-phone-yours-vote.png" width="180" alt="Phone when the reel is yours: sit tight"> |
 | **Reveal** | ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | <img src="screenshots/11-phone-correct.png" width="180" alt="Phone: correct!"> <img src="screenshots/16-phone-yours.png" width="180" alt="Phone: that was yours"> |
 | **Game over** | ![TV final results and awards](screenshots/13-tv-results.png) | <img src="screenshots/14-phone-results.png" width="180" alt="Phone: your place"> |
 
