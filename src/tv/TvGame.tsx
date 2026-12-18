@@ -2,7 +2,7 @@ import { socket } from "../lib/game.ts";
 import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
@@ -131,7 +131,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
               ))}
             </div>
             {owners.length > 1 && <small>shared like! either name counted.</small>}
-            <div className="got-it">
+            <div className={`got-it${right.length > 5 ? " many" : ""}`}>
               {right.length ? (
                 <>
                   <b className="pts">{ptsLabel}</b>
@@ -141,48 +141,53 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
                 <span className="nobody">nobody got it</span>
               )}
             </div>
-            {(alsoVoted.length > 0 || noVote.length > 0) && (
-              <>
-                <h2>people also voted for:</h2>
-                <ul className="also-voted">
-                  {alsoVoted.map(([target, by]) => (
-                    <li key={target.id}>
-                      <span className="target">
-                        <Avatar a={target.avatar} />
-                        {target.name}
-                      </span>
-                      <span className="by-label">received {by.length} {by.length === 1 ? "vote" : "votes"} from</span>
-                      <span className="by">{by.map((p) => <Who key={p.id} p={p} />)}</span>
-                    </li>
-                  ))}
-                  {noVote.length > 0 && (
-                    <li className="no-vote">
-                      <span className="target">no vote</span>
-                      <span className="by-label" />
-                      <span className="by">{noVote.map((p) => <Who key={p.id} p={p} />)}</span>
-                    </li>
-                  )}
-                </ul>
-              </>
-            )}
-            <h2>leaderboard</h2>
-            <Leaderboard v={v} />
-            <button className="btn primary wide" onClick={() => socket.emit("next")}>
-              {r.index + 1 < r.total ? "next reel →" : "final results →"}
-            </button>
+            <div className="reveal-body" style={{ "--rows": alsoVoted.length + (noVote.length ? 1 : 0) } as CSSProperties}>
+              {(alsoVoted.length > 0 || noVote.length > 0) && (
+                <div className="reveal-votes">
+                  <h2>people also voted for:</h2>
+                  <ul className="also-voted">
+                    {alsoVoted.map(([target, by]) => (
+                      <li key={target.id}>
+                        <span className="target">
+                          <Avatar a={target.avatar} />
+                          {target.name}
+                        </span>
+                        <span className="by-label">received {by.length} {by.length === 1 ? "vote" : "votes"} from</span>
+                        <span className="by">{by.map((p) => <Who key={p.id} p={p} />)}</span>
+                      </li>
+                    ))}
+                    {noVote.length > 0 && (
+                      <li className="no-vote">
+                        <span className="target">no vote</span>
+                        <span className="by-label" />
+                        <span className="by">{noVote.map((p) => <Who key={p.id} p={p} />)}</span>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
+              <div className="reveal-board">
+                <h2>leaderboard</h2>
+                <Leaderboard v={v} />
+              </div>
+            </div>
+            <div className="reveal-actions">
+              <button className="btn primary" onClick={() => socket.emit("next")}>
+                {r.index + 1 < r.total ? "next reel →" : "final results →"}
+              </button>
+              <EndGame />
+            </div>
           </>
         )}
 
-        <div className="hostbar">
-          {v.phase !== "reveal" && (
+        {v.phase !== "reveal" && (
+          <div className="hostbar">
             <button className="btn small ghost" onClick={() => socket.emit("skip")}>
               skip reel
             </button>
-          )}
-          <button className="btn small ghost" onClick={() => confirm("End the game now?") && socket.emit("endGame")}>
-            end game
-          </button>
-        </div>
+            <EndGame />
+          </div>
+        )}
       </section>
     </main>
   );
@@ -203,7 +208,7 @@ export function TvResults({ v }: { v: LobbyView }) {
           <b>{list[0].name}</b> knows you all too well.
         </p>
       )}
-      <ol className="board final">
+      <ol className={`board final${list.length > 8 ? " two-col" : ""}`} style={{ "--half": Math.ceil(list.length / 2) } as CSSProperties}>
         {list.map((p, i) => (
           <li key={p.id}>
             <span className="rank">{medals[i] ?? i + 1}</span>
@@ -217,6 +222,14 @@ export function TvResults({ v }: { v: LobbyView }) {
         back to lobby
       </button>
     </main>
+  );
+}
+
+function EndGame() {
+  return (
+    <button className="btn small ghost" onClick={() => confirm("End the game now?") && socket.emit("endGame")}>
+      end game
+    </button>
   );
 }
 

@@ -168,6 +168,10 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .board li b { font-weight: 400; font-variant-numeric: tabular-nums; }
 .board li.me .nm { text-decoration: underline; text-underline-offset: .25em; }
 .board.final li:first-child { font-size: 1.15rem; }
+/* 9+ players: the final board splits into two columns so it fits on one screen */
+.board.final.two-col { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--half), auto); grid-template-columns: 1fr 1fr; column-gap: 3rem; width: min(56rem, 100%); }
+.board.final.two-col li { padding: .25rem 0; font-size: 1rem; }
+.board.final.two-col .av { font-size: 1.4rem; }
 .rank { width: 2rem; text-align: center; }
 
 /* reroll grid: thumbnails only */
@@ -203,10 +207,11 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
 
 /* ---------- TV ---------- */
-html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
+/* TV text scales with the window, by width or height, whichever is tighter, so nothing has to scroll. */
+html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .tv { --tv-pad: 2.5rem; min-height: 100dvh; padding: var(--tv-pad) 3rem; }
 .tv h1 { font-size: 2.6rem; letter-spacing: -.02em; }
-.tv-home, .tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; max-width: 60rem; margin: 0 auto; }
+.tv-home, .tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.3rem; text-align: center; max-width: 60rem; margin: 0 auto; }
 .tv-home .btn.primary { padding: 1.1rem 2.4rem; font-size: 1.2rem; }
 .tv-timer { width: min(40rem, 100%); }
 .tv-center .board { width: min(36rem, 100%); }
@@ -215,11 +220,11 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 /* Lobby: a stage with the join code in the middle and 20 seats in a loose ring around it,
    and a thin settings column on the right. */
 .tv-lobby { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 3rem; align-items: center; max-width: 110rem; margin: 0 auto; }
-.lobby-stage { position: relative; height: calc(100dvh - 4.5rem - var(--tv-pad)); min-height: 36rem; }
+.lobby-stage { container-type: size; position: relative; height: calc(100dvh - 4.5rem - var(--tv-pad)); min-height: 36rem; }
 .tv-join { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; }
-.qr { width: min(17rem, 25vh); height: auto; image-rendering: pixelated; border: 1px solid var(--ink); }
+.qr { width: min(17rem, 25vh, 30cqw); height: auto; image-rendering: pixelated; border: 1px solid var(--ink); }
 .join-url { font-size: 1.2rem; font-weight: 400; }
-.tv-join .code { font-size: min(3.6rem, 6.5vh); }
+.tv-join .code { font-size: min(3.6rem, 6.5vh, 6.5cqw); }
 .tv-side { display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; }
 
 /* A seat: the avatar floats inside a box that already has room for the float, and the
@@ -262,7 +267,7 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .kick { opacity: 0; transition: opacity .15s; }
 
 /* Too narrow for the ring beside the settings: settings go under the ring. */
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
   .tv-lobby { grid-template-columns: 1fr; }
   .lobby-stage { height: calc(100dvh - 4.5rem - var(--tv-pad)); }
   .lobby-side { width: min(26rem, 100%); margin: 0 auto 2rem; }
@@ -277,30 +282,47 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .tv-reel { position: relative; display: flex; flex-direction: column; gap: .5rem; }
 .tv-reel video { display: block; height: var(--reel-h); max-width: 60vw; aspect-ratio: 9 / 16; object-fit: contain; background: #000; border: 1px solid var(--ink); }
 .tv-reel.loading { height: var(--reel-h); aspect-ratio: 9 / 16; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--rule-soft); }
-.tv-reel .embed { max-width: 540px; width: calc((100dvh - 8rem) * 0.62); }
-.tv-reel .embed iframe { height: calc(100dvh - 8rem); }
+.tv-reel .embed { max-width: 540px; width: calc((var(--reel-h) - 2rem) * 0.62); }
+.tv-reel .embed iframe { height: calc(var(--reel-h) - 2rem); }
 .unmute { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: var(--surface); }
-.tv-round .tv-side { position: sticky; top: 2.5rem; }
+/* A round is exactly one screen tall: the side column never pushes the page into scrolling. */
+.tv-round { height: 100dvh; }
+.tv-round .tv-side { height: 100%; min-height: 0; gap: 1rem; }
+.reveal-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 17rem); gap: 2.5rem; align-items: start; }
+.reveal-body h2 { margin: 0 0 .3rem; }
+.reveal-board .board li { padding: .4rem 0; }
+.reveal-actions { display: flex; align-items: center; gap: 1rem; }
+/* A narrow side column (small or 4:3 screens): stack the votes over a top-3 leaderboard. */
+.tv-round .tv-side { container-type: inline-size; }
+@container (max-width: 44rem) {
+  .reveal-body { grid-template-columns: minmax(0, 1fr); gap: .8rem; align-content: start; }
+  .reveal-board .board li:nth-child(n + 4) { display: none; }
+  .reveal-body .also-voted { font-size: clamp(.55rem, calc((100dvh - 36rem) / (var(--rows) * 2.5)), 1rem); }
+}
+.reveal-actions .btn.primary { flex: 1; }
 .code-small { letter-spacing: .2em; }
 .tv .owners { display: flex; gap: 2.5rem; margin: .2rem 0 .6rem; }
 .tv .owner { font-size: 1.6rem; }
 /* reveal: "liked by" and the owner(s) on one line, all the same size */
-.liked-by { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; font-size: 2.4rem; font-weight: 300; margin: .2rem 0 .8rem; }
+.liked-by { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; font-size: 2.4rem; line-height: 1.2; font-weight: 300; margin: 0; }
 .liked-by-label { color: var(--muted); }
 .liked-by-owner { display: inline-flex; align-items: center; gap: .5rem; }
 .liked-by-owner b { font-weight: 400; }
 .liked-by .av { font-size: 2.2rem; }
 .who { display: inline-flex; align-items: center; gap: .4rem; }
-.got-it { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; font-size: 1.5rem; margin: -.4rem 0 1.4rem; }
+.got-it { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; font-size: 1.5rem; margin: -.3rem 0 .4rem; }
+.got-it.many { font-size: 1.1rem; }
 .got-it .pts { color: var(--ok); font-weight: 400; font-variant-numeric: tabular-nums; }
 .got-it .av { font-size: 1.6rem; }
 .got-it .nobody { color: var(--muted); }
-.also-voted { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content max-content 1fr; column-gap: 1.2rem; }
+/* rows shrink as the list grows (--rows), so every wrong guess fits on screen even with 20 players */
+.also-voted { font-size: clamp(.62rem, calc((100dvh - 25rem) / (var(--rows) * 2.5)), 1rem); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content max-content 1fr; column-gap: 1.2rem; }
 /* rows share the list's columns, so "received … from" lines up after the longest name */
-.also-voted li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--rule-soft); }
+.also-voted li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: .35em 0; border-bottom: 1px solid var(--rule-soft); }
 .also-voted .target { display: inline-flex; align-items: center; gap: .5rem; font-weight: 400; }
 .also-voted .by-label { color: var(--muted); }
 .also-voted .by { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; color: var(--muted); }
+.also-voted .av { font-size: 1.5em; }
 .also-voted .no-vote .target { color: var(--muted); font-weight: 300; }
 .tv .av.big { font-size: 4rem; }
 .vote-count { display: flex; align-items: baseline; gap: .5rem; }
