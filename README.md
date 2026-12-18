@@ -1,0 +1,86 @@
+# reel guesser
+
+A Jackbox-style party game for up to 20 people. Everyone imports the Instagram reels
+they liked, a TV plays them one at a time, and everyone votes on their phone for who liked each one.
+
+## How a game goes
+
+1. **TV.** Open `http://localhost:3000/tv` on the laptop that's plugged into the TV and click **host a game**.
+   The TV shows a QR code, the address, and a 6-letter code.
+2. **Phones.** Everyone scans the QR code, imports their Instagram export (the `.zip`, or
+   `liked_posts.json` from inside it), picks a name and an emoji, and joins.
+3. **Settings (on the TV).** Reels per player (10–50), reroll time (default 60s), how long each reel
+   plays (default 10s), voting time (default 15s), a round cap, and an optional speed bonus.
+4. **Reroll.** Each phone deals a random hand of N thumbnails from that person's likes. Don't like the
+   hand? **Reroll all** (as many times as you want) until the timer runs out.
+5. **Rounds.** The TV plays a reel. Phones say "watch the TV". When the reel's time is up, phones
+   show everyone's names. Vote. The TV reveals who liked it, and each phone flashes green (+100) or red.
+   The host presses **next** on the TV when everyone's ready.
+   - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
+   - If several people liked the same reel, it plays once and any of their names counts as correct.
+
+## Running it
+
+```bash
+npm install
+npm start          # builds the site and starts the server on port 3000
+```
+
+The server prints the address phones should use. Your import stays on your phone: only the
+reels you end up with after rerolling (shortcode + creator) are sent to the laptop, and they're
+kept in memory only.
+
+### Phones can't connect?
+
+The game runs inside WSL. Phones need to reach the laptop's Wi-Fi address on port 3000.
+
+- If the server prints a `192.168.x.x` address, WSL is in mirrored networking mode, so that part is already done.
+  If phones still time out, allow the port through Windows Firewall (PowerShell as admin):
+  ```powershell
+  New-NetFirewallRule -DisplayName "reel guesser" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
+  ```
+  With mirrored mode you may also need:
+  `Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow`
+- If it prints a `172.x` address, WSL is in NAT mode. Either add `networkingMode=mirrored` under `[wsl2]` in
+  `%UserProfile%\.wslconfig` and run `wsl --shutdown`, or forward the port:
+  `netsh interface portproxy add v4tov4 listenport=3000 connectaddress=<that 172.x ip> connectport=3000`.
+- **Friends somewhere else:** `cloudflared tunnel --url http://localhost:3000` gives you a public https
+  link (free, no account). Start the server with `PUBLIC_URL=https://that-link npm start` so the TV's QR code uses it.
+
+### Auto-playing reels on the TV (recommended)
+
+Instagram's embed player can't be started from code. Without help, the host clicks ▶ on every reel.
+With [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed on the laptop, the server looks up each reel's
+video file ahead of time and passes it through to the TV. Reels then play on their own, with sound,
+the moment the round starts. Any reel it can't look up falls back to the embed.
+
+Install it once (Ubuntu's apt version is usually too old for Instagram):
+
+```bash
+python3 -m venv ~/.venvs/yt-dlp && ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
+mkdir -p ~/.local/bin && ln -sf ~/.venvs/yt-dlp/bin/yt-dlp ~/.local/bin/yt-dlp   # puts it on PATH
+```
+
+Or leave it off your PATH and run `YTDLP=~/.venvs/yt-dlp/bin/yt-dlp npm start`. If reels stop
+resolving some day, Instagram probably changed something. Update with `~/.venvs/yt-dlp/bin/pip install -U yt-dlp`.
+
+## Development
+
+```bash
+npm run dev        # server with reload + Vite on :5173 (proxies sockets to :3000)
+npm test           # parser + game-logic unit tests
+npm run typecheck
+npm run serve      # in one terminal, then:
+npm run bots -- http://localhost:3000 e2e              # 20 bots play a full game against the server
+npm run bots -- http://localhost:3000 join CODE 3      # 3 bots join your lobby so you can test alone
+```
+
+- `server/lobby.ts`: the whole game as a pure state machine (phases, scoring, shared likes).
+- `server/index.ts`: Express + Socket.IO. Owns the timers and sends each client its own view.
+  The reel's owner is never sent before the reveal.
+- `server/video.ts`: the yt-dlp lookup (cached, prefetched for the next few rounds). `/api/video/:code/stream`
+  passes the video through the laptop, because Instagram's video links only work for the connection that looked them up.
+- `src/lib/parseLikes.ts`: reads both the new (`label_values`) and old (`likes_media_likes`)
+  export formats, and fixes Instagram's garbled emoji.
+- `src/tv/*`: TV screens. `src/screens/*`: phone screens.
+- `test/fixtures/private/` is gitignored. Put real exports there for local testing.

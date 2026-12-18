@@ -1,0 +1,84 @@
+// Everything that lives on this device only.
+import type { LikedReel } from "./parseLikes.ts";
+
+const K = { id: "rg.playerId", name: "rg.name", avatar: "rg.avatar", likes: "rg.likes", opts: "rg.importOpts", lobby: "rg.lobby" };
+
+export const AVATARS = ["😎", "🤠", "👽", "🤖", "👻", "🐸", "🐼", "🦊", "🐵", "🐙", "🦄", "🐱", "🐶", "🐧", "🦖", "🍕", "🌮", "🍩", "🔥", "💀", "🤡", "🥶", "🫠", "🧃"];
+
+export function playerId(): string {
+  let id = localStorage.getItem(K.id);
+  if (!id) {
+    id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem(K.id, id);
+  }
+  return id;
+}
+
+/** Separate id for when this device is the TV, so the same browser can also test as a player. */
+export function screenId(): string {
+  let id = localStorage.getItem("rg.screenId");
+  if (!id) {
+    id = "tv-" + (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
+    localStorage.setItem("rg.screenId", id);
+  }
+  return id;
+}
+
+export const getName = () => localStorage.getItem(K.name) ?? "";
+export const setName = (n: string) => localStorage.setItem(K.name, n);
+export const getAvatar = () => localStorage.getItem(K.avatar) ?? AVATARS[Math.floor(Math.random() * AVATARS.length)];
+export const setAvatar = (a: string) => localStorage.setItem(K.avatar, a);
+
+export interface ImportOpts {
+  days: number; // 0 = all
+  includePosts: boolean;
+}
+export const DEFAULT_IMPORT_OPTS: ImportOpts = { days: 30, includePosts: false };
+
+export function getLikes(): LikedReel[] {
+  try {
+    return JSON.parse(localStorage.getItem(K.likes) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+export function setLikes(likes: LikedReel[]) {
+  const slim = likes.map((l) => ({ ...l, caption: l.caption?.slice(0, 220) }));
+  try {
+    localStorage.setItem(K.likes, JSON.stringify(slim));
+  } catch {
+    // Quota: drop captions and try again.
+    localStorage.setItem(K.likes, JSON.stringify(slim.map(({ caption, ...r }) => r)));
+  }
+}
+export function clearLikes() {
+  localStorage.removeItem(K.likes);
+}
+export function getImportOpts(): ImportOpts {
+  try {
+    return { ...DEFAULT_IMPORT_OPTS, ...JSON.parse(localStorage.getItem(K.opts) ?? "{}") };
+  } catch {
+    return DEFAULT_IMPORT_OPTS;
+  }
+}
+export const setImportOpts = (o: ImportOpts) => localStorage.setItem(K.opts, JSON.stringify(o));
+
+export const getLastLobby = () => sessionStorage.getItem(K.lobby);
+export const setLastLobby = (c: string | null) => (c ? sessionStorage.setItem(K.lobby, c) : sessionStorage.removeItem(K.lobby));
+export const isTvPath = () => location.pathname.replace(/\/+$/, "") === "/tv";
+
+/** Reroll-phase picks survive a refresh. */
+export interface PickState {
+  key: string;
+  picks: LikedReel[];
+  reserve: LikedReel[];
+}
+export function getPickState(key: string): PickState | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem("rg.picks") ?? "null");
+    return s?.key === key ? s : null;
+  } catch {
+    return null;
+  }
+}
+export const setPickState = (s: PickState) => sessionStorage.setItem("rg.picks", JSON.stringify(s));

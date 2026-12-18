@@ -1,0 +1,111 @@
+// Types shared by the server and the browser client.
+
+export const MAX_PLAYERS = 20;
+export const MIN_PLAYERS = 2;
+
+export type ReelKind = "reel" | "p";
+
+/** A liked reel/post as it travels to the server (no captions: those stay on-device). */
+export interface Reel {
+  code: string; // Instagram shortcode, e.g. "DhDmrJnBrEY"
+  kind: ReelKind;
+  creator?: string; // @username of whoever posted it, if the export had it
+}
+
+export interface Settings {
+  reelsPerPlayer: number; // 10–50
+  rerollSeconds: number; // 15–180
+  watchSeconds: number; // 3–60: how long the reel plays on the TV before voting opens
+  guessSeconds: number; // 5–60
+  maxRounds: number; // 0 = play every picked reel
+  speedBonus: boolean; // up to +50 for fast correct answers
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  reelsPerPlayer: 10,
+  rerollSeconds: 60,
+  watchSeconds: 10,
+  guessSeconds: 15,
+  maxRounds: 0,
+  speedBonus: false,
+};
+
+export const SETTING_LIMITS: Record<Exclude<keyof Settings, "speedBonus">, [number, number]> = {
+  reelsPerPlayer: [10, 50],
+  rerollSeconds: [15, 180],
+  watchSeconds: [3, 60],
+  guessSeconds: [5, 60],
+  maxRounds: [0, 1000],
+};
+
+export type Phase = "lobby" | "reroll" | "watch" | "guess" | "reveal" | "results";
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  avatar: string;
+  connected: boolean;
+  poolCount: number; // how many reels they have imported (0 = not ready)
+  pickedCount: number; // how many picks the server holds during reroll
+  score: number;
+  streak: number;
+}
+
+export interface RoundView {
+  index: number; // 0-based
+  total: number;
+  code: string;
+  kind: ReelKind;
+  creator?: string;
+  isYours: boolean; // you are (one of) the owners → you sit this one out
+  votedIds: string[]; // who has voted so far (not what)
+  myVote: string | null;
+  // Only filled in during "reveal" so nobody can peek at the answer over the network:
+  ownerIds?: string[];
+  votes?: Record<string, string>; // voterId → guessed playerId
+  gains?: Record<string, number>; // playerId → points earned this round
+}
+
+export type Role = "screen" | "player";
+
+export interface LobbyView {
+  code: string;
+  phase: Phase;
+  you: string;
+  role: Role; // "screen" = the TV that hosts and shows the reels; "player" = a phone
+  screenConnected: boolean;
+  settings: Settings;
+  players: PublicPlayer[];
+  deadline: number | null; // server epoch ms
+  serverNow: number; // for clock-offset correction
+  round: RoundView | null;
+  notice?: string;
+}
+
+// ---- socket protocol ----
+
+export type Ack<T = {}> = (res: ({ ok: true } & T) | { ok: false; error: string }) => void;
+
+export interface ClientToServer {
+  /** The TV creates the room. */
+  host: (p: { screenId: string }, ack: Ack<{ code: string }>) => void;
+  /** A phone joins (or rejoins) as a player; the TV rejoins with role "screen". */
+  join: (p: { code: string; playerId: string; name?: string; avatar?: string; poolCount?: number; role?: Role }, ack: Ack<{ code: string }>) => void;
+  leave: () => void;
+  poolCount: (n: number) => void;
+  settings: (s: Partial<Settings>) => void;
+  start: (ack: Ack) => void;
+  picks: (reels: Reel[]) => void;
+  vote: (targetId: string) => void;
+  skip: () => void;
+  /** Host (TV) moves on from the reveal once everyone's ready. */
+  next: () => void;
+  endGame: () => void;
+  backToLobby: () => void;
+  kick: (playerId: string) => void;
+}
+
+export interface ServerToClient {
+  state: (s: LobbyView) => void;
+  kicked: () => void;
+}

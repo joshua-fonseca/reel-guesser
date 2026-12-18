@@ -1,0 +1,123 @@
+import { useMemo, useRef, useState } from "react";
+import { filterLikes, parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
+import { clearLikes, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
+
+const DAY_OPTIONS = [
+  [7, "Last 7 days"],
+  [14, "Last 2 weeks"],
+  [30, "Last month"],
+  [90, "Last 3 months"],
+  [0, "Everything"],
+] as const;
+
+export function ImportPanel({
+  likes,
+  opts,
+  onChange,
+}: {
+  likes: LikedReel[];
+  opts: ImportOpts;
+  onChange: (likes: LikedReel[], opts: ImportOpts) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const pool = useMemo(() => filterLikes(likes, opts), [likes, opts]);
+
+  async function handle(file?: File | null) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const parsed = await parseLikesFile(file);
+      setLikes(parsed);
+      onChange(parsed, opts);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  const updateOpts = (o: Partial<ImportOpts>) => {
+    const next = { ...opts, ...o };
+    setImportOpts(next);
+    onChange(likes, next);
+  };
+
+  const newest = likes.length ? new Date(Math.max(...likes.map((l) => l.ts)) * 1000) : null;
+
+  return (
+    <section className="card">
+      <h2>1 · your liked reels</h2>
+      <div
+        className={`drop ${drag ? "drag" : ""}`}
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => (e.preventDefault(), setDrag(true))}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          handle(e.dataTransfer.files[0]);
+        }}
+      >
+        <input ref={input} type="file" accept=".json,.zip,application/json,application/zip" hidden onChange={(e) => handle(e.target.files?.[0])} />
+        {busy ? (
+          <b>Reading…</b>
+        ) : likes.length ? (
+          <>
+            <b>✅ {pool.length} reels ready</b>
+            <small>
+              {likes.length} likes in file{newest ? `, newest ${newest.toLocaleDateString()}` : ""}. Tap to import a newer export.
+            </small>
+          </>
+        ) : (
+          <>
+            <b>📦 Drop your Instagram export here</b>
+            <small>the .zip, or liked_posts.json from inside it</small>
+          </>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
+      {likes.length > 0 && (
+        <div className="row wrap">
+          <select value={opts.days} onChange={(e) => updateOpts({ days: Number(e.target.value) })}>
+            {DAY_OPTIONS.map(([d, l]) => (
+              <option key={d} value={d}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <label className="check">
+            <input type="checkbox" checked={opts.includePosts} onChange={(e) => updateOpts({ includePosts: e.target.checked })} />
+            include photo posts
+          </label>
+          <button
+            className="link"
+            onClick={() => {
+              clearLikes();
+              onChange([], opts);
+            }}
+          >
+            clear
+          </button>
+        </div>
+      )}
+      {likes.length > 0 && pool.length < 10 && (
+        <p className="hint">Only {pool.length} in this window. Try a longer time range or include photo posts.</p>
+      )}
+      <details className="howto">
+        <summary>How do I get my export?</summary>
+        <ol>
+          <li>Instagram → Profile → ☰ → <b>Accounts Center</b> → Your information and permissions → <b>Export your information</b> → Export to device.</li>
+          <li>Customize information → untick everything except <b>Likes</b>.</li>
+          <li>Date range: <b>Last month</b> (or whatever you want). Format: <b>JSON</b>. Media quality: Low.</li>
+          <li>Start export, wait for the email (minutes to hours), download the .zip and drop it here.</li>
+        </ol>
+        <p className="hint">Your file is read entirely on this device. Only the reels you end up picking are sent to the game server.</p>
+      </details>
+    </section>
+  );
+}

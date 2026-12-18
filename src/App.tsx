@@ -1,0 +1,59 @@
+import { useEffect, useMemo, useState } from "react";
+import { clearKicked, registerPoolCount, socket, useGame } from "./lib/game.ts";
+import { filterLikes, type LikedReel } from "./lib/parseLikes.ts";
+import { getImportOpts, getLikes, isTvPath, type ImportOpts } from "./lib/storage.ts";
+import { Home } from "./screens/Home.tsx";
+import { Reroll } from "./screens/Reroll.tsx";
+import { PhoneLobby, PhoneResults, PhoneRound } from "./screens/Phone.tsx";
+import { TvHome } from "./tv/TvHome.tsx";
+import { TvLobby } from "./tv/TvLobby.tsx";
+import { TvReroll, TvResults, TvRound } from "./tv/TvGame.tsx";
+
+export function App() {
+  const { view, offset, connected, kicked } = useGame();
+  const [likes, setLikesState] = useState<LikedReel[]>(getLikes);
+  const [opts, setOpts] = useState<ImportOpts>(getImportOpts);
+  const pool = useMemo(() => filterLikes(likes, opts), [likes, opts]);
+  const tv = isTvPath() || view?.role === "screen";
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("tv-mode", tv);
+  }, [tv]);
+
+  useEffect(() => {
+    registerPoolCount(() => pool.length);
+    if (view?.role === "player") socket.emit("poolCount", pool.length);
+  }, [pool.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onImport = (l: LikedReel[], o: ImportOpts) => {
+    setLikesState(l);
+    setOpts(o);
+  };
+
+  let screen;
+  if (tv) {
+    if (!view) screen = <TvHome />;
+    else if (view.phase === "lobby") screen = <TvLobby v={view} />;
+    else if (view.phase === "reroll") screen = <TvReroll v={view} offset={offset} />;
+    else if (view.phase === "results") screen = <TvResults v={view} />;
+    else screen = <TvRound v={view} offset={offset} />;
+  } else {
+    if (!view) screen = <Home likes={likes} opts={opts} poolCount={pool.length} onImport={onImport} />;
+    else if (view.phase === "lobby") screen = <PhoneLobby v={view} />;
+    else if (view.phase === "reroll") screen = <Reroll key={view.deadline} v={view} offset={offset} pool={pool} />;
+    else if (view.phase === "results") screen = <PhoneResults v={view} />;
+    else screen = <PhoneRound key={view.round?.index} v={view} offset={offset} />;
+  }
+
+  return (
+    <>
+      {!connected && <div className="banner">connecting to game server…</div>}
+      {kicked && (
+        <div className="banner" onClick={clearKicked}>
+          you were removed from the lobby. tap to dismiss.
+        </div>
+      )}
+      {screen}
+    </>
+  );
+}
