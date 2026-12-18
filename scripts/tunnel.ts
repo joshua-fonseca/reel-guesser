@@ -70,13 +70,31 @@ tunnel.stderr!.on("data", onOutput);
  */
 async function waitForDns(url: string) {
   const host = new URL(url).hostname;
-  for (let i = 0; i < 30; i++) {
+  const started = Date.now();
+  // Ask Cloudflare's own resolver (sees its new links first) and Google's; either is enough.
+  const resolvers = [
+    `https://cloudflare-dns.com/dns-query?name=${host}&type=A`,
+    `https://dns.google/resolve?name=${host}&type=A`,
+  ];
+  const resolves = async (u: string) => {
     try {
-      const r = await fetch(`https://dns.google/resolve?name=${host}&type=A`);
+      const r = await fetch(u, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
       const j = (await r.json()) as { Answer?: unknown[] };
-      if (j.Answer?.length) break;
-    } catch {}
+      return !!j.Answer?.length;
+    } catch {
+      return false;
+    }
+  };
+  let lastNote = 0;
+  while (Date.now() - started < 120_000) {
+    if ((await Promise.all(resolvers.map(resolves))).some(Boolean)) break;
+    const secs = Math.round((Date.now() - started) / 1000);
+    if (secs - lastNote >= 10) {
+      lastNote = secs;
+      console.log(`  still waiting (${secs}s). Cloudflare sometimes takes a minute or two…`);
+    }
     await new Promise((r) => setTimeout(r, 2000));
   }
+  if (Date.now() - started >= 120_000) console.log("  the link still isn't live after 2 min. Starting anyway. If phones can't connect, Ctrl-C and run it again.");
   await new Promise((r) => setTimeout(r, 3000));
 }

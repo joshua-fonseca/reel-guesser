@@ -63,7 +63,9 @@ Start the game with a free Cloudflare tunnel (no account needed):
 
     npm run tunnel
 
-It first says "waiting for the link to go live..." (usually 5-15 seconds).
+It first says "waiting for the link to go live..." This can take anywhere from
+a few seconds to a minute or two (Cloudflare's speed varies). It prints
+"still waiting (20s)..." while it waits, so it isn't frozen.
 The game only starts once the link works. Wait until it prints:
 
     friends anywhere can join at: https://something-random.trycloudflare.com
