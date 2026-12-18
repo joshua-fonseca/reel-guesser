@@ -35,6 +35,9 @@ export interface ImportOpts {
 }
 export const DEFAULT_IMPORT_OPTS: ImportOpts = { days: 30, includePosts: false };
 
+/** Photo posts are switched off for now (reels only). Set to true to bring the option back. */
+export const PHOTO_POSTS_ENABLED = false;
+
 export function getLikes(): LikedReel[] {
   try {
     return JSON.parse(localStorage.getItem(K.likes) ?? "[]");
@@ -56,7 +59,8 @@ export function clearLikes() {
 }
 export function getImportOpts(): ImportOpts {
   try {
-    return { ...DEFAULT_IMPORT_OPTS, ...JSON.parse(localStorage.getItem(K.opts) ?? "{}") };
+    const o: ImportOpts = { ...DEFAULT_IMPORT_OPTS, ...JSON.parse(localStorage.getItem(K.opts) ?? "{}") };
+    return PHOTO_POSTS_ENABLED ? o : { ...o, includePosts: false }; // phones that ticked it earlier
   } catch {
     return DEFAULT_IMPORT_OPTS;
   }

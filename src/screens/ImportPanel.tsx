@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
 import { useCheckStatus, usePlayablePool } from "../lib/checkReels.ts";
-import { clearLikes, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
+import { clearLikes, PHOTO_POSTS_ENABLED, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
 
 const DAY_OPTIONS = [
   [7, "Last 7 days"],
@@ -101,10 +101,12 @@ export function ImportPanel({
               </option>
             ))}
           </select>
-          <label className="check">
-            <input type="checkbox" checked={opts.includePosts} onChange={(e) => updateOpts({ includePosts: e.target.checked })} />
-            include photo posts
-          </label>
+          {PHOTO_POSTS_ENABLED && (
+            <label className="check">
+              <input type="checkbox" checked={opts.includePosts} onChange={(e) => updateOpts({ includePosts: e.target.checked })} />
+              include photo posts
+            </label>
+          )}
           <button
             className="link"
             onClick={() => {
@@ -117,7 +119,7 @@ export function ImportPanel({
         </div>
       )}
       {likes.length > 0 && pool.length < 10 && (
-        <p className="hint">Only {pool.length} in this window. Try a longer time range or include photo posts.</p>
+        <p className="hint">Only {pool.length} in this window. Try a longer time range{PHOTO_POSTS_ENABLED && " or include photo posts"}.</p>
       )}
       <details className="howto">
         <summary>How do I get my export?</summary>
