@@ -186,7 +186,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .result .me-bar { color: inherit; opacity: .85; max-width: 26rem; margin-top: 2rem; }
 .result.right { background: #26890c; }
 .result.wrong { background: #e21b3c; }
-.result.neutral { background: #fff; color: #000; } /* high contrast in light and dark mode */
+.result.neutral { background: var(--bg); color: var(--ink); } /* follows the light/dark theme */
 .result-big { font-size: 5rem; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
@@ -231,3 +231,9 @@ html.tv-mode { font-size: clamp(16px, 1.15vw, 28px); }
 .unreachable { max-width: 26rem; border: 1px solid var(--ink); padding: 1.2rem 1.4rem; text-align: left; }
 .unreachable p { margin: .5rem 0 0; color: var(--muted); }
 .unreachable code { color: var(--ink); font-family: ui-monospace, monospace; font-size: .9em; }
+
+/* TV volume sliders */
+.volumes { display: flex; flex-direction: column; gap: .4rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule-soft); }
+.vol { display: grid; grid-template-columns: 4rem 1fr 3rem; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
+.vol input { width: 100%; accent-color: var(--ink); }
+.vol small { text-align: right; font-variant-numeric: tabular-nums; }

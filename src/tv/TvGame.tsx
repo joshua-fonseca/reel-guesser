@@ -2,6 +2,8 @@ import { socket } from "../lib/game.ts";
 import { ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel } from "./TvReel.tsx";
+import { useEffect } from "react";
+import { setVolume, startMusic, stopMusic, useVolumes } from "../lib/tvAudio.ts";
 import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
@@ -47,8 +49,40 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
   );
 }
 
+function VolumeControls() {
+  const vol = useVolumes();
+  const slider = (which: "reel" | "music", label: string) => (
+    <label className="vol">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={Math.round(vol[which] * 100)}
+        onChange={(e) => setVolume(which, Number(e.target.value) / 100)}
+        aria-label={`${label} volume`}
+      />
+      <small>{Math.round(vol[which] * 100)}%</small>
+    </label>
+  );
+  return (
+    <div className="volumes">
+      {slider("reel", "reel")}
+      {slider("music", "music")}
+    </div>
+  );
+}
+
 export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const r = v.round!;
+  const voting = v.phase === "guess";
+
+  // Voting music plays only while phones are voting.
+  useEffect(() => {
+    if (voting) startMusic();
+    else stopMusic();
+  }, [voting]);
+  useEffect(() => stopMusic, []);
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = (r.ownerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as PublicPlayer[];
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
@@ -56,7 +90,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   return (
     <main className="tv tv-round">
       <section className="tv-stage">
-        <TvReel key={r.code} code={r.code} kind={r.kind} />
+        <TvReel key={r.code} code={r.code} kind={r.kind} playing={v.phase === "watch"} />
       </section>
 
       <section className="tv-side">
@@ -123,6 +157,8 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
             </button>
           </>
         )}
+
+        <VolumeControls />
 
         <div className="hostbar">
           {v.phase !== "reveal" && (

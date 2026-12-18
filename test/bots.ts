@@ -1,6 +1,7 @@
 // Socket-level end-to-end test / play-test helper.
 //   npx tsx test/bots.ts <url> e2e            → 20 bots play a full fast game, asserts results
 //   npx tsx test/bots.ts <url> join CODE [n]  → n bots join a lobby you created in the browser and play along
+//   BOT_REELS="code1,code2" npx tsx test/bots.ts …  → bots submit those real reel codes instead of made-up ones
 import { io, type Socket } from "socket.io-client";
 import type { LobbyView } from "../shared/types.ts";
 
@@ -13,6 +14,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function makeBot(i: number, shared: string[]): Promise<Bot> {
   const s = io(url, { transports: ["websocket"], forceNew: true });
+  let votingOn = -1;
   const bot: Bot = { secret: `bot-${i}-${Math.random().toString(36).slice(2, 12)}`, id: "", s };
   s.on("state", (v: LobbyView) => {
     bot.v = v;
@@ -20,13 +22,22 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
     if (v.phase === "reroll" && bot.picksSent !== `${v.deadline}`) {
       bot.picksSent = `${v.deadline}`;
       const n = v.settings.reelsPerPlayer;
-      const own = Array.from({ length: n }, (_, k) => ({ code: `Bot${i}Reel${k}xx`, kind: "reel" as const, creator: `creator${k}` }));
+      // BOT_REELS="code1,code2,…" makes bots submit real reels (so the TV gets real videos); else made-up codes.
+      const real = (process.env.BOT_REELS ?? "").split(",").filter(Boolean);
+      const own = Array.from({ length: n }, (_, k) => ({
+        code: real.length ? real[(i * n + k) % real.length] : `Bot${i}Reel${k}xx`,
+        kind: "reel" as const,
+        creator: `creator${k}`,
+      }));
       s.emit("picks", [...shared.map((code) => ({ code, kind: "reel" as const })), ...own].slice(0, n));
     }
-    if (v.phase === "guess" && v.round && !v.round.isYours && !v.round.myVote) {
+    if (v.phase === "guess" && v.round && !v.round.isYours && !v.round.myVote && votingOn !== v.round.index) {
+      votingOn = v.round.index; // one vote per round, even if more state updates arrive while we wait
       const others = v.players.filter((p) => p.id !== bot.id);
       const pick = others[Math.floor(Math.random() * others.length)];
-      setTimeout(() => s.emit("vote", pick.id), 50 + Math.random() * 300);
+      // BOT_VOTE_DELAY_MS slows voting down, e.g. to watch the TV's voting screen.
+      const delay = Number(process.env.BOT_VOTE_DELAY_MS) || 50 + Math.random() * 300;
+      setTimeout(() => s.emit("vote", pick.id), delay);
     }
   });
   return new Promise((res) => s.on("connect", () => res(bot)));

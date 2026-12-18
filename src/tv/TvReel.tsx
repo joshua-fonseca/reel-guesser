@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { ReelEmbed } from "../components/ReelEmbed.tsx";
+import { useVolumes } from "../lib/tvAudio.ts";
 import type { ReelKind } from "../../shared/types.ts";
 
 /**
  * Plays the reel on the TV. If the server could resolve a direct video URL
  * (yt-dlp installed), it's a real <video> that autoplays with sound. Otherwise
  * it falls back to Instagram's embed, which needs one click on ▶.
+ *
+ * `playing` is true while everyone's watching; once voting opens the reel pauses
+ * (the embed fallback can't be controlled, so it keeps going).
  */
-export function TvReel({ code, kind }: { code: string; kind: ReelKind }) {
+export function TvReel({ code, kind, playing }: { code: string; kind: ReelKind; playing: boolean }) {
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
+  const { reel: volume } = useVolumes();
+
+  useEffect(() => {
+    if (ref.current) ref.current.volume = volume;
+  }, [volume, src]);
 
   useEffect(() => {
     let live = true;
@@ -30,6 +39,10 @@ export function TvReel({ code, kind }: { code: string; kind: ReelKind }) {
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
+    if (!playing) {
+      v.pause();
+      return;
+    }
     v.muted = false;
     v.play().catch(() => {
       // Browser blocked sound autoplay (no click on the page yet): play muted instead.
@@ -37,7 +50,7 @@ export function TvReel({ code, kind }: { code: string; kind: ReelKind }) {
       setMuted(true);
       v.play().catch(() => {});
     });
-  }, [src]);
+  }, [src, playing]);
 
   if (src === undefined) return <div className="tv-reel loading">loading reel…</div>;
   if (src === null)
