@@ -1,188 +1,81 @@
 REEL GUESSER: HOW TO RUN
 ========================
 
-All commands are typed in the WSL (Ubuntu) terminal, inside the project folder:
+Type everything below in the Ubuntu (WSL) terminal, starting with:
 
     cd ~/repos/reel-guesser
 
 
-----------------------------------------------------------------------
-1. ONE-TIME SETUP (only the first time, or on a new computer)
-----------------------------------------------------------------------
-
-Install the project's packages:
+FIRST TIME ONLY
+---------------
 
     npm install
 
-Install yt-dlp (so reels play by themselves on the TV, with sound):
+Optional, but recommended, so reels play by themselves on the TV:
 
     python3 -m venv ~/.venvs/yt-dlp && ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
     mkdir -p ~/.local/bin && ln -sf ~/.venvs/yt-dlp/bin/yt-dlp ~/.local/bin/yt-dlp
 
-    Check it worked:   yt-dlp --version
-    When the game starts it also prints  "Reels autoplay on the TV: yes".
-    If it says "Reels WON'T autoplay", yt-dlp isn't installed yet.
-
-    Without yt-dlp the game still works, but the host has to click play
-    on every reel.
-
-cloudflared (needed only for friends online) is already installed. To reinstall it:
-
-    mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/cloudflared \
-      https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
-      && chmod +x ~/.local/bin/cloudflared
-
-    Check it worked:   cloudflared --version
+(Without it the game still works; the host just presses play on each reel.)
 
 
-----------------------------------------------------------------------
-2. PLAY WITH PEOPLE IN THE SAME ROOM
-----------------------------------------------------------------------
+PLAY
+----
 
-On this laptop, use the tunnel even when everyone is in the same room:
+Same room or online, it's the same every time:
 
     npm run tunnel
 
-(see section 3 for what it prints). WSL runs in "NAT" mode here, which gives the
-game a private address that phones can't reach, even on the same Wi-Fi. So
-"npm start" on its own only works for the TV. It warns you about this, and the
-TV shows "phones can't reach this laptop yet" instead of a QR code.
+1. Wait for the line "friends anywhere can join at: https://...".
+   This can take up to a minute or two. It isn't frozen.
+2. On the laptop connected to the TV, open  http://localhost:3000/tv
+   and click "host a game on this screen".
+3. Everyone scans the QR code on the TV (or opens the https link),
+   imports their Instagram export, picks a name and joins with the code.
+4. Choose the settings on the TV and press start.
+5. After each reveal, press "next reel" when everyone's ready.
 
-(If you ever switch WSL to mirrored networking, see the bottom of this file,
-"npm start" prints a "Phones (same Wi-Fi)" address and that works too.)
-
-Then:
-  1. On the laptop that's on the TV, open  http://localhost:3000/tv
-     and click "host a game on this screen".
-  2. Everyone scans the QR code on the TV (or types the address), imports
-     their Instagram export, picks a name and joins with the code.
-  3. Choose the settings on the TV and press start.
-  4. After each reveal, press "next reel" on the TV when everyone's ready.
+Friends joining from somewhere else: send them the https link, and share
+the TV screen on a call (Discord, FaceTime...). The link changes every time.
 
 
-----------------------------------------------------------------------
-3. PLAY WITH FRIENDS ONLINE (different Wi-Fi / anywhere)
-----------------------------------------------------------------------
+STOP
+----
 
-Start the game with a free Cloudflare tunnel (no account needed):
+Press  Ctrl + C  in the terminal.
 
-    npm run tunnel
+If it says "address already in use" next time, something is still running:
 
-It first says "waiting for the link to go live..." This can take anywhere from
-a few seconds to a minute or two (Cloudflare's speed varies). It prints
-"still waiting (20s)..." while it waits, so it isn't frozen.
-The game only starts once the link works. Wait until it prints:
-
-    friends anywhere can join at: https://something-random.trycloudflare.com
-
-Then:
-  1. Open  http://localhost:3000/tv  on the TV laptop and host a game.
-     (Before that line appears the game isn't running yet, so /tv won't load.)
-     The QR code on the TV already uses the online link.
-  2. Send that https link to your online friends. They open it on their phone,
-     import their export, and join with the code on the TV.
-  3. Online friends can't see your TV, so share the TV screen on a call
-     (Discord stream, FaceTime, Zoom...).
-
-Notes:
-  - The link is different every time you run "npm run tunnel". Send the new one.
-  - People in the room can use the same link (or the Wi-Fi address).
-  - Send the link only after the "friends anywhere" line is printed.
+    fuser -k 3000/tcp
 
 
-----------------------------------------------------------------------
-4. HOW TO STOP
-----------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+-----------------------
 
-In the terminal where it's running, press:
+Can't press join on a phone:
+  That phone needs its own Instagram export imported, and a name.
 
-    Ctrl + C
+Link won't open on a phone:
+  Make sure the "friends anywhere" line has appeared, then try again.
+  Still nothing? Turn the phone's Wi-Fi off and on, and open the link again.
 
-That stops the game (and the tunnel, if you used npm run tunnel).
+Reels don't play by themselves:
+  Update yt-dlp:   ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
+  Some reels never work (deleted or private). Press "skip reel".
 
-If you closed the terminal and it's still running in the background:
-
-    pkill -f "server/index.ts"       # stops the game server
-    pkill -f cloudflared             # stops the tunnel
-
-If you get "address already in use" / port 3000 is busy:
-
-    lsof -i :3000                    # see what's using port 3000
-    fuser -k 3000/tcp                # stop whatever is using port 3000
+Someone's phone died:
+  They open the link again and rejoin; their spot is kept.
+  To remove someone, hover their name in the TV lobby and click the X.
 
 
-----------------------------------------------------------------------
-5. HANDY COMMANDS
-----------------------------------------------------------------------
+GETTING YOUR INSTAGRAM EXPORT (each player, once)
+-------------------------------------------------
 
-    npm start                        start the game (same Wi-Fi)
-    npm run tunnel                   start the game + online link for friends anywhere
-    PORT=4000 npm start              use a different port if 3000 is taken
-    npm run serve                    start without rebuilding (a bit faster, if nothing changed)
+Instagram > your profile picture (bottom right) > menu (top right)
+> Meta Accounts Center > Your information and permissions
+> Export your information > Create export > choose your profile > Export to device
+> Customize information: only "Likes"
+> Date range: Last month (or any range with at least 10 reels you've liked)
+> Format: JSON > Media quality: Low > Start export.
 
-    yt-dlp --version                 check yt-dlp is installed
-    ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
-                                     update yt-dlp (do this if reels stop autoplaying.
-                                     Instagram changes things now and then)
-    cloudflared --version            check cloudflared is installed
-
-    npm test                         run the automated tests
-    SKIP_REEL_CHECK=1 npm run serve  (terminal 1)   then in terminal 2:
-    npm run bots -- http://localhost:3000 join CODE 3
-                                     add 3 fake players to lobby CODE so you can test alone.
-                                     (SKIP_REEL_CHECK=1 is needed because the fake players'
-                                     reels are made up, and the game removes reels that
-                                     don't exist on Instagram.)
-
-
-----------------------------------------------------------------------
-6. IF SOMETHING GOES WRONG
-----------------------------------------------------------------------
-
-"I can't join on my phone":
-  - Join button stays grey: that phone hasn't imported an Instagram export yet,
-    or there's no name entered. Every phone needs ITS OWN export. If the .zip is on
-    your laptop, send it to your phone first (AirDrop / Google Drive / email),
-    then tap the import box and pick it.
-  - Page won't load ("can't find server" / "can't connect"): the phone may have
-    opened the link before it was live and remembered that. Toggle airplane mode
-    (or Wi-Fi) off and on, then open the link again. Or wait a minute.
-  - Check the link really works: open it in the laptop's browser.
-
-Safari says "the server stopped responding" / the page never loads:
-  - The phone is probably on a 192.168.x.x address. On this laptop nothing
-    outside it can reach those. Use the https://...trycloudflare.com link from
-    "npm run tunnel" instead.
-
-Want the Wi-Fi address to work without the tunnel? (optional, advanced)
-  This changes WSL for ALL your projects. In PowerShell AS ADMIN:
-    1. In C:\Users\joshu\.wslconfig, remove the # in front of
-       networkingMode=mirrored, then run:  wsl --shutdown   and reopen the terminal.
-    2. Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow
-    3. New-NetFirewallRule -DisplayName "reel guesser" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
-  Then "npm start" prints a "Phones (same Wi-Fi)" address phones can open.
-
-Reels don't play by themselves (TV says "click play on the reel"):
-  - Check yt-dlp:  yt-dlp --version
-  - Update it:     ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
-  - Some reels (deleted, private, age-restricted) never work. Press "skip reel".
-
-TV is stuck on "getting the reel ready...":
-  - It gives up by itself after about 15 seconds. Or press "skip reel".
-
-Someone's phone shows "no reels":
-  - They need to import their Instagram export again on the home screen
-    (the .zip file, or liked_posts.json from inside it).
-
-Someone left / their phone died:
-  - Their seat is kept. They just open the link again and rejoin.
-  - To remove someone, hover their name in the TV lobby and click the X.
-
-How to get the Instagram export (each player, once):
-  Instagram > your profile picture (bottom right) > menu (top right)
-  > Meta Accounts Center > Your information and permissions
-  > Export your information > Create export > choose your profile > Export to device
-  > Customize information: ONLY "Likes"
-  > Date range: Last month (or any range with at least 10 reels you've liked)
-  > Format: JSON > Media quality: Low > Start export.
-  Wait for the email, download the .zip, and drop it into the game.
+You'll get an email. Download the .zip, then import it in the game.
