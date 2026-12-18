@@ -23,11 +23,19 @@ export function registerPoolCount(fn: () => number) {
   poolCountRef = fn;
 }
 
+/**
+ * The lobby we just left or were kicked from. A state update the server sent just before
+ * it processed our leave can still arrive afterwards; it must not pull us back in.
+ */
+let leftCode: string | null = null;
+
 socket.on("state", (v) => {
+  if (v.code === leftCode) return;
   set({ view: v, offset: v.serverNow - Date.now() });
   setLastLobby(v.code);
 });
 socket.on("kicked", () => {
+  leftCode = store.view?.code ?? leftCode;
   setLastLobby(null);
   set({ view: null, kicked: true });
 });
@@ -60,6 +68,7 @@ export function useGame(): Store {
 }
 
 export function leaveLobby() {
+  leftCode = store.view?.code ?? null;
   socket.emit("leave");
   setLastLobby(null);
   set({ view: null });
@@ -87,6 +96,10 @@ export function useCountdown(deadline: number | null, offset: number): { left: n
 
 export function emitAck<E extends "host" | "join">(event: E, payload: Parameters<ClientToServer[E]>[0]): Promise<string> {
   return new Promise((resolve, reject) => {
-    (socket.emit as any)(event, payload, (r: any) => (r.ok ? resolve(r.code) : reject(new Error(r.error))));
+    (socket.emit as any)(event, payload, (r: any) => {
+      if (!r.ok) return reject(new Error(r.error));
+      if (r.code === leftCode) leftCode = null; // deliberately joining it again is fine
+      resolve(r.code);
+    });
   });
 }

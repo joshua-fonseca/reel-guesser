@@ -42,9 +42,17 @@ function inActiveGame(code: string): boolean {
 
 /** Who created each lobby. Behind the Cloudflare tunnel every socket looks like 127.0.0.1, so prefer its header. */
 const creatorIp = new WeakMap<Lobby, string>();
+const isLoopback = (addr: string | undefined) => addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
+
+/**
+ * Cloudflare sets cf-connecting-ip on tunnel traffic, which reaches us from cloudflared
+ * on loopback. Anyone on the LAN connects directly and could fake the header, so only
+ * believe it for loopback connections.
+ */
 function clientIp(socket: Socket): string {
+  const addr = socket.handshake.address;
   const cf = socket.handshake.headers["cf-connecting-ip"];
-  return (typeof cf === "string" && cf) || socket.handshake.address;
+  return isLoopback(addr) && typeof cf === "string" && cf ? cf : addr;
 }
 /** A lobby is "live" while its TV is connected or anyone has joined it. */
 const isLive = (l: Lobby) => l.screenConnected || l.players.size > 0;
@@ -55,7 +63,11 @@ function removeLobby(code: string): void {
   lobbies.delete(code);
 }
 
-app.get("/api/info", (_req, res) => res.json({ urls: lanUrls(), publicUrl: process.env.PUBLIC_URL ?? null, video: videoResolverAvailable() }));
+app.get("/api/info", (req, res) => {
+  // Only the TV on this laptop needs the LAN addresses. Don't hand them to the internet via the tunnel.
+  const local = isLoopback(req.socket.remoteAddress) && !req.headers["cf-connecting-ip"];
+  res.json({ urls: local ? lanUrls() : [], publicUrl: process.env.PUBLIC_URL ?? null, video: videoResolverAvailable() });
+});
 app.get("/api/video/:code", async (req, res) => {
   const code = req.params.code;
   if (!inActiveGame(code)) return res.json({ url: null });
