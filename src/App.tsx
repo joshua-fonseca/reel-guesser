@@ -47,9 +47,11 @@ export function App() {
   // The days those reels span (for the "doomscroller" / "most employed" cards at the end):
   // the chosen window, or for "Everything" the span of the likes themselves.
   const poolDays = opts.days || spanDays(pool);
+  const saved = pool.filter((r) => r.via === "saved").length;
+  const poolVia = saved === 0 ? "liked" : saved === pool.length ? "saved" : "both";
   useEffect(() => {
-    if (view?.role === "player") socket.emit("poolCount", pool.length, poolDays);
-  }, [pool.length, poolDays, view?.code, view?.role]);
+    if (view?.role === "player") socket.emit("poolCount", pool.length, poolDays, poolVia);
+  }, [pool.length, poolDays, poolVia, view?.code, view?.role]);
 
   const onImport = (l: LikedReel[], o: ImportOpts) => {
     setLikesState(l);

@@ -7,6 +7,9 @@ import { io, type Socket } from "socket.io-client";
 import type { LobbyView } from "../shared/types.ts";
 import { EMOTES } from "../shared/emotes.ts";
 
+// Bots mix it up like real phones: some import likes, some saved posts, some both.
+const VIA = ["liked", "saved", "both"] as const;
+
 const [url = "http://localhost:3000", mode = "e2e", codeArg, nArg] = process.argv.slice(2);
 const NAMES = ["Alex", "Sam", "Jo", "Riley", "Casey", "Drew", "Max", "Taylor", "Jordan", "Quinn", "Avery", "Skyler", "Rowan", "Reese", "Parker", "Emery", "Kai", "Sage", "Remy", "Blake"];
 const AV = EMOTES.slice(0, 20).map((e) => e.id);
@@ -30,6 +33,7 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
         code: real.length ? real[(i * n + k) % real.length] : `Bot${i}Reel${k}xx`,
         kind: "reel" as const,
         creator: `creator${k}`,
+        via: VIA[i % 3] === "both" ? (k % 2 ? "saved" as const : "liked" as const) : (VIA[i % 3] as "liked" | "saved"),
       }));
       s.emit("picks", [...shared.map((code) => ({ code, kind: "reel" as const })), ...own].slice(0, n));
     }
@@ -53,7 +57,7 @@ const join = (b: Bot, code: string, i: number) =>
   new Promise<void>((res, rej) =>
     b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => {
       if (!r.ok) return rej(new Error(r.error));
-      b.s.emit("poolCount", 60 + ((i * 37) % 140), 30); // like a phone: its reel count over the last month
+      b.s.emit("poolCount", 60 + ((i * 37) % 140), 30, VIA[i % 3]); // like a phone: its reel count over the last month
       res();
     }),
   );

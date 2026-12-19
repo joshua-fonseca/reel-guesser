@@ -6,7 +6,7 @@
 //  old:          { likes_media_likes: [{ title: "username", string_list_data: [{ href, timestamp }] }] }
 //  saved:        { saved_saved_media: [{ title: "username", string_map_data: { "Saved on": { href, timestamp } } }] }
 import JSZip from "jszip";
-import type { ReelKind } from "../../shared/types.ts";
+import type { ReelKind, Via } from "../../shared/types.ts";
 
 export interface LikedReel {
   code: string;
@@ -14,6 +14,7 @@ export interface LikedReel {
   ts: number; // unix seconds when you liked it
   creator?: string;
   caption?: string; // stays on this device, used to help you decide what to reroll
+  via?: Via; // from your likes or your saved posts (missing = liked, e.g. imported before saved posts worked)
 }
 
 const URL_RE = /instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]{5,64})/;
@@ -61,7 +62,9 @@ function readLabelValues(lv: unknown[]): { creator?: string; caption?: string } 
   return out;
 }
 
-export function parseLikesJson(data: unknown): LikedReel[] {
+export function parseLikesJson(data: unknown, via?: Via): LikedReel[] {
+  // A saved-posts file says so in its top-level key, even when it wasn't named saved_posts.json.
+  via ??= asObj(data) && "saved_saved_media" in (data as object) ? "saved" : "liked";
   const found = new Map<string, LikedReel>();
 
   const add = (url: string, ctx: Ctx) => {
@@ -78,6 +81,7 @@ export function parseLikesJson(data: unknown): LikedReel[] {
         ts,
         creator: ctx.creator ? fixMojibake(ctx.creator) : prev?.creator,
         caption: ctx.caption ? fixMojibake(ctx.caption) : prev?.caption,
+        via,
       });
     }
   };
@@ -118,7 +122,7 @@ export async function parseLikesFile(file: File | Blob, name = (file as File).na
     const entries = Object.values(zip.files).filter((f) => !f.dir && /(liked_posts|saved_posts)[^/]*\.json$/i.test(f.name));
     if (!entries.length)
       throw new ImportError("Couldn't find liked_posts.json or saved_posts.json in that zip. Make sure the export included \"Likes\" or \"Saved\" in JSON format.");
-    const all = await Promise.all(entries.map(async (e) => parseLikesJson(JSON.parse(await e.async("string")))));
+    const all = await Promise.all(entries.map(async (e) => parseLikesJson(JSON.parse(await e.async("string")), /saved_posts/i.test(e.name) ? "saved" : "liked")));
     return mergeLikes(all.flat());
   }
   if (/liked_comments/i.test(name)) throw new ImportError("That's liked_comments.json. You want liked_posts.json (same folder).");
@@ -128,7 +132,7 @@ export async function parseLikesFile(file: File | Blob, name = (file as File).na
   } catch {
     throw new ImportError("That file isn't valid JSON. Did you pick the HTML export instead of JSON?");
   }
-  const likes = parseLikesJson(data);
+  const likes = parseLikesJson(data, /saved_posts/i.test(name) ? "saved" : undefined);
   if (!likes.length) throw new ImportError("No Instagram posts or reels found in that file.");
   return likes;
 }
@@ -137,7 +141,9 @@ export function mergeLikes(list: LikedReel[]): LikedReel[] {
   const m = new Map<string, LikedReel>();
   for (const r of list) {
     const p = m.get(r.code);
-    if (!p || r.ts > p.ts) m.set(r.code, { ...r, kind: p?.kind === "reel" ? "reel" : r.kind });
+    // Liked and saved: count it as liked.
+    if (!p || r.ts > p.ts) m.set(r.code, { ...r, kind: p?.kind === "reel" ? "reel" : r.kind, via: p?.via === "liked" ? "liked" : r.via });
+    else if (r.via === "liked") p.via = "liked";
   }
   return [...m.values()].sort((a, b) => b.ts - a.ts);
 }

@@ -11,7 +11,7 @@ function draw(key: string, pool: LikedReel[], n: number): PickState {
   return { key, ...dealHand(pool, n) };
 }
 
-const send = (picks: LikedReel[]) => socket.emit("picks", picks.map((p) => ({ code: p.code, kind: p.kind, creator: p.creator })));
+const send = (picks: LikedReel[]) => socket.emit("picks", picks.map((p) => ({ code: p.code, kind: p.kind, creator: p.creator, via: p.via })));
 
 export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool: LikedReel[] }) {
   const key = `${v.code}:${v.deadline}`;

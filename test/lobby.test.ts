@@ -457,8 +457,15 @@ describe("no long runs", () => {
       expect(longestRun(buildRounds(players, 12))).toBeLessThanOrEqual(MAX_RUN);
     }
   });
+  it("remembers whether each owner liked or saved a reel", () => {
+    const rounds = buildRounds([
+      { id: "a", picks: [{ code: "SHAREDxx", kind: "reel" }] },
+      { id: "b", picks: [{ code: "SHAREDxx", kind: "reel", via: "saved" }] },
+    ], 0);
+    expect(rounds[0].ownerVia).toEqual({ a: "liked", b: "saved" });
+  });
   it("keeps every reel, and does its best when it can't be done", () => {
-    const lopsided = [...reels("a", 10).map((r) => ({ ...r, ownerIds: ["a"] })), ...reels("b", 1).map((r) => ({ ...r, ownerIds: ["b"] }))];
+    const lopsided = [...reels("a", 10).map((r) => ({ ...r, ownerIds: ["a"], ownerVia: {} })), ...reels("b", 1).map((r) => ({ ...r, ownerIds: ["b"], ownerVia: {} }))];
     const out = spreadOut(lopsided);
     expect(out).toHaveLength(11);
     expect(new Set(out.map((r) => r.code)).size).toBe(11);

@@ -359,7 +359,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("poolCount", (n, days) => act((l, me) => l.setPoolCount(me, Number(n) || 0, Number(days) || 0)));
+  socket.on("poolCount", (n, days, via) => act((l, me) => l.setPoolCount(me, Number(n) || 0, Number(days) || 0, via)));
   socket.on("settings", (patch) => act((l, me) => l.updateSettings(me, isObj(patch) ? patch : {})));
   socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
   socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));

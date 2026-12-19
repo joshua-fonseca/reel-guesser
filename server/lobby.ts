@@ -10,6 +10,7 @@ import {
   type LobbyView,
   type Phase,
   type PublicPlayer,
+  type Via,
   type Reel,
   type Settings,
 } from "../shared/types.ts";
@@ -30,6 +31,7 @@ interface Player {
   connected: boolean;
   poolCount: number;
   poolDays: number;
+  poolVia: Via | "both";
   picks: Reel[];
   score: number;
   streak: number;
@@ -45,6 +47,7 @@ export interface Round {
   kind: Reel["kind"];
   creator?: string;
   ownerIds: string[];
+  ownerVia: Record<string, Via>; // ownerId → liked or saved
 }
 
 interface Vote {
@@ -85,10 +88,11 @@ export function buildRounds(players: { id: string; picks: Reel[] }[], maxRounds:
       const existing = byCode.get(r.code);
       if (existing) {
         if (!existing.ownerIds.includes(p.id)) existing.ownerIds.push(p.id);
+        existing.ownerVia[p.id] ??= r.via ?? "liked";
         existing.creator ??= r.creator;
         if (r.kind === "reel") existing.kind = "reel";
       } else {
-        byCode.set(r.code, { code: r.code, kind: r.kind, creator: r.creator, ownerIds: [p.id] });
+        byCode.set(r.code, { code: r.code, kind: r.kind, creator: r.creator, ownerIds: [p.id], ownerVia: { [p.id]: r.via ?? "liked" } });
       }
     }
   }
@@ -227,6 +231,7 @@ export class Lobby {
       connected: true,
       poolCount: Math.max(0, (p.poolCount ?? 0) | 0),
       poolDays: 0,
+      poolVia: "liked",
       picks: [],
       score: 0,
       streak: 0,
@@ -265,11 +270,12 @@ export class Lobby {
     return [...this.players.values()].filter((p) => p.connected).length + (this.screenConnected ? 1 : 0);
   }
 
-  setPoolCount(id: string, n: number, days = 0): void {
+  setPoolCount(id: string, n: number, days = 0, via: unknown = "liked"): void {
     const p = this.players.get(id);
     if (p && (this.phase === "lobby" || this.phase === "results")) {
       p.poolCount = Math.max(0, n | 0);
       p.poolDays = Math.min(36500, Math.max(0, days | 0));
+      p.poolVia = via === "saved" || via === "both" ? via : "liked";
     }
   }
 
@@ -360,6 +366,7 @@ export class Lobby {
         code: r.code,
         kind: r.kind === "p" ? "p" : "reel",
         creator: typeof r.creator === "string" ? r.creator.slice(0, 64) : undefined,
+        via: r.via === "saved" ? "saved" : "liked",
       });
       if (clean.length >= this.settings.reelsPerPlayer) break;
     }
@@ -611,6 +618,7 @@ export class Lobby {
         connected: p.connected,
         poolCount: p.poolCount,
         poolDays: p.poolDays,
+        poolVia: p.poolVia,
         pickedCount: p.picks.length,
         score: p.score,
         streak: p.streak,
@@ -641,6 +649,7 @@ export class Lobby {
             ...(this.phase === "reveal"
               ? {
                   ownerIds: round.ownerIds,
+                  ownerVia: round.ownerVia,
                   votes: Object.fromEntries([...this.votes].map(([k, v]) => [k, v.target])),
                   gains: this.gains,
                 }

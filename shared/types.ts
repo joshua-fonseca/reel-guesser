@@ -6,10 +6,14 @@ export const MIN_PLAYERS = 2;
 export type ReelKind = "reel" | "p";
 
 /** A liked reel/post as it travels to the server (no captions: those stay on-device). */
+/** Where a reel came from in someone's export: their likes or their saved posts. */
+export type Via = "liked" | "saved";
+
 export interface Reel {
   code: string; // Instagram shortcode, e.g. "DhDmrJnBrEY"
   kind: ReelKind;
   creator?: string; // @username of whoever posted it, if the export had it
+  via?: Via; // missing = liked
 }
 
 export interface Settings {
@@ -47,6 +51,7 @@ export interface PublicPlayer {
   connected: boolean;
   poolCount: number; // how many reels they have imported (0 = not ready)
   poolDays: number; // how many days those reels span: their chosen time window, or for "Everything" the span of their likes
+  poolVia: Via | "both"; // whether their reels are likes, saved posts, or a mix
   pickedCount: number; // how many picks the server holds during reroll
   score: number;
   streak: number;
@@ -64,6 +69,7 @@ export interface RoundView {
   voted?: string[]; // during "guess": who shows as voted. Owners appear on their own at a random moment (and before the last voter), so it can't give them away
   // Only filled in during "reveal" so nobody can peek at the answer over the network:
   ownerIds?: string[];
+  ownerVia?: Record<string, Via>; // ownerId → whether they liked or saved it
   votes?: Record<string, string>; // voterId → guessed playerId
   gains?: Record<string, number>; // playerId → points earned this round
 }
@@ -105,7 +111,7 @@ export interface ClientToServer {
   /** A phone joins (or rejoins) as a player; the TV rejoins with role "screen". */
   join: (p: { code: string; playerId: string; name?: string; avatar?: string; poolCount?: number; role?: Role }, ack: Ack<{ code: string }>) => void;
   leave: () => void;
-  poolCount: (n: number, days?: number) => void;
+  poolCount: (n: number, days?: number, via?: Via | "both") => void;
   settings: (s: Partial<Settings>) => void;
   start: (ack: Ack) => void;
   picks: (reels: Reel[]) => void;

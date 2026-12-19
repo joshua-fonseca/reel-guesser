@@ -32,6 +32,7 @@ describe("parseLikesJson", () => {
         { title: "creator_b", string_map_data: { "Saved on": { href: "https://www.instagram.com/p/SAVEDPOST02/", timestamp: 1765000100 } } },
       ],
     });
+    expect(likes.every((l) => l.via === "saved")).toBe(true); // told apart by its top-level key
     expect(likes.map((l) => [l.code, l.kind, l.creator])).toEqual([
       ["SAVEDPOST02", "p", "creator_b"],
       ["SAVEDREEL01", "reel", "creator_a"],
@@ -80,7 +81,7 @@ describe("parseLikesFile", () => {
     zip.file("your_instagram_activity/saved/saved_posts.json", JSON.stringify({ saved_saved_media: [{ title: "c", string_map_data: { "Saved on": { href: "https://www.instagram.com/reel/SAVEDREEL01/", timestamp: 1 } } }] }));
     zip.file("your_instagram_activity/likes/liked_posts.json", JSON.stringify({ likes_media_likes: [{ title: "d", string_list_data: [{ href: "https://www.instagram.com/reel/LIKEDREEL01/", timestamp: 2 }] }] }));
     const likes = await parseLikesFile(new Blob([await zip.generateAsync({ type: "arraybuffer" })]), "export.zip");
-    expect(likes.map((l) => l.code).sort()).toEqual(["LIKEDREEL01", "SAVEDREEL01"]);
+    expect(likes.map((l) => [l.code, l.via]).sort()).toEqual([["LIKEDREEL01", "liked"], ["SAVEDREEL01", "saved"]]);
   });
 
   it("rejects liked_comments.json with a helpful error", async () => {
