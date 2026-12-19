@@ -74,8 +74,8 @@ GETTING YOUR INSTAGRAM EXPORT (each player, once)
 Instagram > your profile picture (bottom right) > menu (top right)
 > Meta Accounts Center > Your information and permissions
 > Export your information > Create export > choose your profile > Export to device
-> Customize information: only "Likes"
-> Date range: Last month (or any range with at least 10 reels you've liked)
+> Customize information: only "Likes" (or "Saved" to use your saved posts, or both)
+> Date range: Last month (or any range with at least 10 reels you've liked or saved)
 > Format: JSON > Media quality: Low > Start export.
 
 You'll get an email. Download the .zip, then import it in the game.

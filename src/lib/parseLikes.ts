@@ -1,9 +1,10 @@
-// Parse Instagram's "Likes" data export (liked_posts.json, or the whole .zip) into
-// a list of liked reels. Instagram has shipped several shapes of this file over the
+// Parse Instagram's "Likes" or "Saved" data export (liked_posts.json, saved_posts.json, or
+// the whole .zip) into a list of reels. Saved posts play exactly like likes. Instagram has shipped several shapes of this file over the
 // years, so we walk the JSON generically instead of trusting one schema:
 //
 //  new (2025+):  [{ timestamp, label_values: [{label:"URL", href}, {title:"Owner", dict:[...Username...]}, ...] }]
 //  old:          { likes_media_likes: [{ title: "username", string_list_data: [{ href, timestamp }] }] }
+//  saved:        { saved_saved_media: [{ title: "username", string_map_data: { "Saved on": { href, timestamp } } }] }
 import JSZip from "jszip";
 import type { ReelKind } from "../../shared/types.ts";
 
@@ -89,8 +90,9 @@ export function parseLikesJson(data: unknown): LikedReel[] {
     if (!o) return;
     const next: Ctx = { ...ctx };
     if (typeof o.timestamp === "number") next.ts = o.timestamp > 1e12 ? Math.floor(o.timestamp / 1000) : o.timestamp;
-    // old format: the post's author is the entry title, timestamps sit in string_list_data
-    if (typeof o.title === "string" && o.title && Array.isArray(o.string_list_data)) next.creator = o.title;
+    // old likes / saved posts: the post's author is the entry title, the link sits in
+    // string_list_data (likes) or string_map_data (saved)
+    if (typeof o.title === "string" && o.title && (Array.isArray(o.string_list_data) || asObj(o.string_map_data))) next.creator = o.title;
     if (Array.isArray(o.label_values)) Object.assign(next, readLabelValues(o.label_values));
     for (const [k, v] of Object.entries(o)) {
       if (k === "timestamp") continue;
@@ -106,16 +108,16 @@ export function parseLikesJson(data: unknown): LikedReel[] {
 
 export class ImportError extends Error {}
 
-/** Accept liked_posts.json or the full export .zip. */
+/** Accept liked_posts.json, saved_posts.json, or the full export .zip (likes and saved are merged). */
 export async function parseLikesFile(file: File | Blob, name = (file as File).name ?? ""): Promise<LikedReel[]> {
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 4));
   const isZip = head[0] === 0x50 && head[1] === 0x4b; // "PK"
   if (isZip || /\.zip$/i.test(name)) {
     const zip = await JSZip.loadAsync(buf);
-    const entries = Object.values(zip.files).filter((f) => !f.dir && /liked_posts[^/]*\.json$/i.test(f.name));
+    const entries = Object.values(zip.files).filter((f) => !f.dir && /(liked_posts|saved_posts)[^/]*\.json$/i.test(f.name));
     if (!entries.length)
-      throw new ImportError("Couldn't find liked_posts.json in that zip. Make sure the export included \"Likes\" in JSON format.");
+      throw new ImportError("Couldn't find liked_posts.json or saved_posts.json in that zip. Make sure the export included \"Likes\" or \"Saved\" in JSON format.");
     const all = await Promise.all(entries.map(async (e) => parseLikesJson(JSON.parse(await e.async("string")))));
     return mergeLikes(all.flat());
   }

@@ -25,6 +25,19 @@ describe("parseLikesJson", () => {
     expect(likes[0].ts).toBe(1797533225);
   });
 
+  it("parses saved_posts.json (saved posts play like likes)", () => {
+    const likes = parseLikesJson({
+      saved_saved_media: [
+        { title: "creator_a", string_map_data: { "Saved on": { href: "https://www.instagram.com/reel/SAVEDREEL01/", timestamp: 1765000000 } } },
+        { title: "creator_b", string_map_data: { "Saved on": { href: "https://www.instagram.com/p/SAVEDPOST02/", timestamp: 1765000100 } } },
+      ],
+    });
+    expect(likes.map((l) => [l.code, l.kind, l.creator])).toEqual([
+      ["SAVEDPOST02", "p", "creator_b"],
+      ["SAVEDREEL01", "reel", "creator_a"],
+    ]);
+  });
+
   it("dedupes repeated shortcodes", () => {
     const d = [
       { timestamp: 10, label_values: [{ label: "URL", href: "https://www.instagram.com/reel/ABCDEFG/" }] },
@@ -61,6 +74,15 @@ describe("parseLikesFile", () => {
     const likes = await parseLikesFile(new Blob([buf]), "export.zip");
     expect(likes).toHaveLength(15);
   });
+  it("reads saved_posts.json out of a zip export, merged with likes", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("your_instagram_activity/saved/saved_posts.json", JSON.stringify({ saved_saved_media: [{ title: "c", string_map_data: { "Saved on": { href: "https://www.instagram.com/reel/SAVEDREEL01/", timestamp: 1 } } }] }));
+    zip.file("your_instagram_activity/likes/liked_posts.json", JSON.stringify({ likes_media_likes: [{ title: "d", string_list_data: [{ href: "https://www.instagram.com/reel/LIKEDREEL01/", timestamp: 2 }] }] }));
+    const likes = await parseLikesFile(new Blob([await zip.generateAsync({ type: "arraybuffer" })]), "export.zip");
+    expect(likes.map((l) => l.code).sort()).toEqual(["LIKEDREEL01", "SAVEDREEL01"]);
+  });
+
   it("rejects liked_comments.json with a helpful error", async () => {
     await expect(parseLikesFile(new Blob(["[]"]), "liked_comments.json")).rejects.toBeInstanceOf(ImportError);
   });

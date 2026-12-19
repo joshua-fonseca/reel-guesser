@@ -8,7 +8,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 1. **TV.** Open `http://localhost:3000/tv` on the laptop that's plugged into the TV and click **host a game**.
    The TV shows a QR code, the address, and a 6-letter code.
 2. **Phones.** Everyone scans the QR code, imports their Instagram export (the `.zip`, or
-   `liked_posts.json` from inside it), picks a name and an emote (the top 100 trending on BetterTTV), and joins.
+   `liked_posts.json` / `saved_posts.json` from inside it; saved posts play just like likes), picks a name and an emote (the top 100 trending on BetterTTV), and joins.
 3. **Settings (on the TV).** Reels per player (10–50), reroll time (default 30s), how long each reel
    plays (default 10s), voting time (default 5s), a round cap, and an optional speed bonus.
 4. **Reroll.** Each phone deals a random hand of N thumbnails from that person's likes. Don't like the
@@ -130,7 +130,7 @@ npm run bots -- http://localhost:3000 join CODE 3      # 3 bots join your lobby 
   real vote, and always before the last voter is left), and never sends the true vote count.
 - `server/video.ts`: the yt-dlp lookup (cached, prefetched for the next few rounds). `/api/video/:code/stream`
   passes the video through the laptop, because Instagram's video links only work for the connection that looked them up.
-- `src/lib/parseLikes.ts`: reads both the new (`label_values`) and old (`likes_media_likes`)
-  export formats, and fixes Instagram's garbled emoji.
+- `src/lib/parseLikes.ts`: reads the new (`label_values`) and old (`likes_media_likes`)
+  likes formats and saved posts (`saved_saved_media`), and fixes Instagram's garbled emoji.
 - `src/tv/*`: TV screens. `src/screens/*`: phone screens.
 - `test/fixtures/private/` is gitignored. Put real exports there for local testing.

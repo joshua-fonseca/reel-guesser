@@ -81,13 +81,13 @@ export function ImportPanel({
               <small className="hint"> · removed {check.removed} deleted or private</small>
             )}
             <small>
-              {likes.length} likes in file{newest ? `, newest ${newest.toLocaleDateString()}` : ""}. Tap to import a newer export.
+              {likes.length} posts in file{newest ? `, newest ${newest.toLocaleDateString()}` : ""}. Tap to import a newer export.
             </small>
           </>
         ) : (
           <>
             <b>Drop your Instagram export here</b>
-            <small>the .zip, or liked_posts.json from inside it</small>
+            <small>the .zip, or liked_posts.json / saved_posts.json from inside it</small>
           </>
         )}
       </div>
@@ -125,8 +125,8 @@ export function ImportPanel({
         <summary>How do I get my export?</summary>
         <ol>
           <li>Instagram → your profile picture (bottom right) → ☰ (top right) → <b>Meta Accounts Center</b> → Your information and permissions → <b>Export your information</b> → <b>Create export</b> → choose your profile → <b>Export to device</b>.</li>
-          <li>Customize information → untick everything except <b>Likes</b>.</li>
-          <li>Date range: <b>Last month</b> (or whatever you want, as long as it's a date range with at least 10 reels you've liked). Format: <b>JSON</b>. Media quality: Low.</li>
+          <li>Customize information → untick everything except <b>Likes</b> (or <b>Saved</b> to play with your saved posts, or both).</li>
+          <li>Date range: <b>Last month</b> (or whatever you want, as long as it's a date range with at least 10 reels you've liked or saved). Format: <b>JSON</b>. Media quality: Low.</li>
           <li>Start export, wait for the email, download the .zip and drop it here.</li>
         </ol>
         <p className="hint">Your file is read entirely on this device. The game server only gets reel links: the ones in your time range, to skip deleted or private reels, and the ones you end up picking.</p>
