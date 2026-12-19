@@ -203,6 +203,7 @@ export class Lobby {
     const name = cleanName(p.name);
     if (existing) {
       existing.connected = true;
+      this.refreshOwners(now);
       if (name && !this.nameTaken(name, existing.id)) existing.name = name;
       existing.avatar = cleanAvatar(p.avatar) || existing.avatar;
       // A just-refreshed page may report 0 before it has loaded its likes; only the explicit
@@ -381,11 +382,12 @@ export class Lobby {
 
   /**
    * Keeps the owners ahead of the voting. The last voter must never be left with a single grey
-   * tile besides their own (it would be the owner), so once only two real voters are left, each
-   * owner's moment moves to a fraction of a second from now, lighting it on its own update.
-   * If the second-to-last vote still beats that, the owner lights with that vote: only the
-   * voter who cast it could tell, and they've already voted. Called whenever votes or the set
-   * of voters change.
+   * tile besides their own (it would be the owner), so once only two real voters are left (and
+   * at least one vote is in, so a small game doesn't light the owner before anyone could have
+   * voted), each owner's moment moves to a fraction of a second from now. If only the last
+   * voter is left, it moves even sooner. Either way the owner lights from the timer on an update
+   * of its own, never together with a real vote, so the TV never shows two tiles lighting at once.
+   * Called whenever votes or the set of voters change.
    */
   refreshOwners(now: number): void {
     if (this.phase !== "guess") return;
@@ -395,8 +397,8 @@ export class Lobby {
     const voted = voters.filter((v) => this.votes.has(v)).length; // connected voters only
     for (const [id, at] of this.ownerShowsAt) {
       if (this.litOwners.has(id)) continue;
-      if (voted >= n - 1) this.litOwners.add(id);
-      else if (voted >= n - 2 && !this.pulledOwners.has(id)) {
+      if (voted >= n - 1) this.ownerShowsAt.set(id, Math.min(at, now + 100 + Math.round(250 * this.rand())));
+      else if (voted >= Math.max(1, n - 2) && !this.pulledOwners.has(id)) {
         this.pulledOwners.add(id);
         this.ownerShowsAt.set(id, Math.min(at, now + 250 + Math.round(650 * this.rand())));
       }

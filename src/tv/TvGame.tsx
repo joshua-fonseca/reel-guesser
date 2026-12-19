@@ -7,6 +7,7 @@ import { startMusic, stopMusic } from "../lib/tvAudio.ts";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
+import { ReactFigure } from "../components/ReactFigure.tsx";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
   const done = v.players.filter((p) => p.pickedCount > 0).length;
@@ -222,11 +223,20 @@ export function TvResults({ v }: { v: LobbyView }) {
   );
 }
 
-const AWARD_COUNT: Record<Award["key"], (n: number) => string> = {
+const AWARD_COUNT: Record<Award["key"], (n: number) => ReactNode> = {
   voted: (n) => `people voted for them on others' reels ${n} ${n === 1 ? "time" : "times"}`,
-  based: (n) => `${n} ${n === 1 ? "Yeah!" : "Yeah!s"}`,
-  vile: (n) => `${n} ${n === 1 ? "Nah!" : "Nah!s"}`,
+  based: (n) => <YeahNah up n={n} />,
+  vile: (n) => <YeahNah up={false} n={n} />,
 };
+
+/** "7 [figure] Yeah! 's": the count with the same little figure as the phone's buttons. */
+function YeahNah({ up, n }: { up: boolean; n: number }) {
+  return (
+    <>
+      {n} <ReactFigure up={up} className="award-fig" /> {up ? "Yeah!" : "Nah!"}{n === 1 ? "" : " 's"}
+    </>
+  );
+}
 
 /** The end-of-game awards: most voted for (wrongly), most liked and most disliked reels. */
 function Awards({ v }: { v: LobbyView }) {
@@ -240,7 +250,7 @@ function Awards({ v }: { v: LobbyView }) {
             <span className="award-who">
               <PlayerList players={playersById(v, a.playerIds)} />
             </span>
-            <small>{AWARD_COUNT[a.key](a.count)}</small>
+            <small className={a.key === "voted" ? "" : "award-count"}>{AWARD_COUNT[a.key](a.count)}</small>
           </li>
         );
       })}

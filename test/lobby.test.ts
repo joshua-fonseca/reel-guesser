@@ -206,7 +206,7 @@ describe("rounds", () => {
     expect(lobby.view(v3, soon + 10).round!.voted).toEqual([v1, v2, owner].sort());
   });
 
-  it("…lights with the second-to-last vote only if that vote beats it (never leaving the last voter alone)", () => {
+  it("…lights soon after the second-to-last vote, but never in the same update (no two tiles at once)", () => {
     setup(4);
     toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1), p3: reels("d", 1) });
     const owner = lobby.rounds[0].ownerIds[0];
@@ -215,7 +215,19 @@ describe("rounds", () => {
     advance();
     lobby.vote(v1, owner, t);
     lobby.vote(v2, owner, t + 1); // before the pulled-forward moment
-    expect(lobby.view(v3, t + 1).round!.voted).toEqual([v1, v2, owner].sort());
+    expect(lobby.view(v3, t + 1).round!.voted).toEqual([v1, v2].sort()); // not with v2's vote…
+    const at = lobby.nextWake()!;
+    expect(at - (t + 1)).toBeLessThanOrEqual(350); // …but within a moment, on its own update
+    lobby.tick(at);
+    expect(lobby.view(v3, at).round!.voted).toEqual([v1, v2, owner].sort());
+  });
+
+  it("…isn't pulled forward before anyone votes, even with only two voters (3-player game)", () => {
+    toGame({ p0: reels("a", 1), p1: reels("b", 1), p2: reels("c", 1) });
+    const owner = lobby.rounds[0].ownerIds[0];
+    lobby.rand = () => 0.99;
+    advance();
+    expect(lobby.ownerShowsAt.get(owner)! - lobby.guessStart).toBeGreaterThan(1000); // its random moment
   });
 
   it("…counts only voters still here: votes from people who left don't light the owner early", () => {

@@ -348,8 +348,14 @@ io.on("connection", (socket) => {
     const l = lobbyOf();
     const s = seat();
     if (!l || !s) return;
-    l.react(s.playerId, Number(r));
+    try {
+      l.react(s.playerId, Number(r));
+    } catch (e) {
+      if (!(e instanceof GameError)) console.error(e);
+      return;
+    }
     const now = Date.now();
+    l.lastActive = now; // tapping counts as activity, so the idle sweep leaves the lobby open
     for (const sock of socketsOf(l.code, s.playerId)) sock.emit("state", l.view(s.playerId, now));
   });
   socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
