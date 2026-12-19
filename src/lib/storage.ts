@@ -74,7 +74,9 @@ export const setImportOpts = (o: ImportOpts) => localStorage.setItem(K.opts, JSO
 
 export const getLastLobby = () => sessionStorage.getItem(K.lobby);
 export const setLastLobby = (c: string | null) => (c ? sessionStorage.setItem(K.lobby, c) : sessionStorage.removeItem(K.lobby));
-export const isTvPath = () => location.pathname.replace(/\/+$/, "") === "/tv";
+const onPath = (p: string) => location.pathname.replace(/\/+$/, "") === p;
+export const isTvPath = () => onPath("/tv");
+export const isDebugPath = () => onPath("/debug");
 
 /** Reroll-phase picks survive a refresh. */
 export interface PickState {

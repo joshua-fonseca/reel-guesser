@@ -92,6 +92,9 @@ export function Home({
       <a className="link center-block" href="/tv">
         hosting? open this on the TV →
       </a>
+      <a className="link debug-link" href="/debug">
+        debug
+      </a>
     </main>
   );
 }

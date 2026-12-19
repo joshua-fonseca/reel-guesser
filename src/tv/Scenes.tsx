@@ -167,7 +167,7 @@ export function PingPongScene({ players }: { players: Players }) {
       vh={170}
       players={players}
       spots={[
-        { x: 62, y: 116, size: 46, nameX: 62, float: 0.4 },
+        { x: 44, y: 94, size: 36, nameX: 44, float: 0.4 },
         { x: 160, y: 24, size: 20, nameX: 172, float: 0.9 },
       ]}
     >
@@ -194,17 +194,14 @@ export function PingPongScene({ players }: { players: Players }) {
       )}
       {a ? (
         <>
-          {/* near player, seen from behind and cut off by the frame: neck, a shirt-covered back,
-              the left arm down by their side, the right arm up holding the paddle */}
-          <path d="M56 136 L56 142 M68 136 L68 142" />
-          <path d="M30 170 L32 154 Q34 144 50 141 Q62 139 74 141 Q90 144 92 154 L94 170" fill="var(--bg)" />
-          <path d="M62 146 L62 170" strokeWidth="1" opacity=".5" />
-          <path d="M34 152 L26 170" />
+          {/* near player: a stick man from behind, bigger and bolder than the far one because
+              he's closer. Spine and legs, left arm hanging, right arm up with the paddle. */}
+          <path d="M44 112 L44 144 L32 170 M44 144 L57 170" strokeWidth="3" />
+          <path d="M44 121 L31 133 L27 147" strokeWidth="3" />
           <g className="paddle paddle-near">
-            <path d="M90 150 Q100 148 104 138 L108 130" />
-            <circle cx="108" cy="129" r="3.4" fill="var(--bg)" />
-            <path d="M110 126 L114 120" strokeWidth="4" />
-            <ellipse cx="120" cy="111" rx="9" ry="10.5" transform="rotate(28 120 111)" fill="currentColor" stroke="none" opacity=".85" />
+            <path d="M44 121 L60 131 L74 117" strokeWidth="3" />
+            <path d="M74 117 L79 111" strokeWidth="4.5" />
+            <ellipse cx="85" cy="102" rx="8.5" ry="10" transform="rotate(32 85 102)" fill="currentColor" stroke="none" opacity=".85" />
           </g>
         </>
       ) : (
@@ -212,7 +209,7 @@ export function PingPongScene({ players }: { players: Players }) {
       )}
       {a && b ? (
         <circle r="3" fill="currentColor" stroke="none">
-          <animateMotion dur="1.8s" repeatCount="indefinite" path="M120 112 Q152 58 176 74 Q179 52 179 38 Q160 70 140 104 Q128 108 120 112" />
+          <animateMotion dur="1.8s" repeatCount="indefinite" path="M87 102 Q140 50 176 74 Q179 52 179 38 Q160 70 130 104 Q104 92 87 102" />
           <animate attributeName="r" dur="1.8s" repeatCount="indefinite" values="3.6;2.2;1.6;2.4;3.6" />
         </circle>
       ) : (

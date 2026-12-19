@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { clearKicked, registerPoolCount, socket, useGame } from "./lib/game.ts";
 import type { LikedReel } from "./lib/parseLikes.ts";
-import { getImportOpts, getLikes, isTvPath, type ImportOpts } from "./lib/storage.ts";
+import { getImportOpts, getLikes, isDebugPath, isTvPath, type ImportOpts } from "./lib/storage.ts";
 import { checkReels, usePlayablePool } from "./lib/checkReels.ts";
+import { Debug } from "./screens/Debug.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Reroll } from "./screens/Reroll.tsx";
 import { PhoneLobby, PhoneResults, PhoneRound } from "./screens/Phone.tsx";
@@ -22,7 +23,7 @@ export function App() {
   useEffect(() => {
     if (!isTvPath()) checkReels(pool.map((r) => r.code));
   }, [pool]);
-  const tv = isTvPath() || view?.role === "screen";
+  const tv = !isDebugPath() && (isTvPath() || view?.role === "screen");
 
   // The TV's music follows the screen; nothing plays while a reel is on.
   const track: TrackName | null = !tv
@@ -59,7 +60,8 @@ export function App() {
   };
 
   let screen;
-  if (tv) {
+  if (isDebugPath()) screen = <Debug />;
+  else if (tv) {
     if (!view) screen = <TvHome />;
     else if (view.phase === "lobby") screen = <TvLobby v={view} />;
     else if (view.phase === "reroll") screen = <TvReroll v={view} offset={offset} />;

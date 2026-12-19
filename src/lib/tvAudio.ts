@@ -9,7 +9,7 @@ import { TRACKS, type DrumKey, type TrackName } from "./tvTracks.ts";
 
 export type Volumes = { reel: number; music: number };
 const KEY = "rg.volumes";
-const DEFAULTS: Volumes = { reel: 0.5, music: 0.75 };
+const DEFAULTS: Volumes = { reel: 0.5, music: 0.5 };
 
 function load(): Volumes {
   try {

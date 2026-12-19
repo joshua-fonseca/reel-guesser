@@ -3,7 +3,7 @@ import { parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
 import { useCheckStatus, usePlayablePool } from "../lib/checkReels.ts";
 import { clearLikes, PHOTO_POSTS_ENABLED, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
 
-const DAY_OPTIONS = [
+export const DAY_OPTIONS = [
   [7, "Last 7 days"],
   [14, "Last 2 weeks"],
   [30, "Last month"],

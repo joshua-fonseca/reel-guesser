@@ -66,6 +66,12 @@ small { color: var(--muted); font-size: .82rem; }
 .card > h2 small { margin-left: auto; }
 .center { text-align: center; align-items: center; }
 .center-block { display: block; margin: 0 auto; }
+.link.debug-link { align-self: flex-end; font-size: .5rem; }
+.debug-page { max-width: 64rem; }
+.debug-page .thumb-grid { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+.debug-reel { position: relative; display: block; text-decoration: none; }
+.debug-reel.gone { opacity: .45; }
+.debug-reel small { position: absolute; left: 0; right: 0; bottom: 0; padding: .1rem .3rem; background: var(--ink); color: var(--on-ink); font-size: .65rem; text-align: center; }
 .row { display: flex; gap: .5rem; align-items: stretch; }
 .wrap { flex-wrap: wrap; align-items: center; }
 .hint { color: var(--muted); font-size: .88rem; margin: 0; }
@@ -296,6 +302,8 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .seat.empty .seat-av::before { content: ""; width: var(--av); height: var(--av); border-radius: 50%; border: 1.5px dashed var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
 .seat.empty .seat-name::before { content: ""; display: block; width: 3.5rem; height: 1px; margin-top: .7em; background: var(--rule-soft); }
 .seat:not(.empty) { animation: seat-in .45s ease-out; }
+/* the empty grey circles float like the players do */
+.seat.empty .seat-av::before, .scene-spot.empty .seat-av::before { animation: float var(--float-dur) ease-in-out var(--float-delay) infinite var(--float-dir); }
 @keyframes float {
   0%   { transform: translate(0, 0) rotate(-3deg); }
   25%  { transform: translate(.15rem, calc(-1 * var(--amp))) rotate(2deg); }
@@ -304,7 +312,7 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
   100% { transform: translate(0, 0) rotate(-3deg); }
 }
 @keyframes seat-in { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .seat-av .av, .seat:not(.empty) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .seat-av .av, .seat:not(.empty), .seat.empty .seat-av::before, .scene-spot.empty .seat-av::before { animation: none; } }
 
 .lobby-side { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; }
 .lobby-settings { display: flex; flex-direction: column; gap: .2rem; }
