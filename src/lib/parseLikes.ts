@@ -148,12 +148,53 @@ export function mergeLikes(list: LikedReel[]): LikedReel[] {
   return [...m.values()].sort((a, b) => b.ts - a.ts);
 }
 
+const DAY = 86400;
+/** A little slack, so "Last month" holds a whole 31-day month and "Last 3 months" 92 days. */
+const windowSecs = (days: number) => days * 1.04 * DAY;
+
 /**
  * Keep likes from the `days` before the newest like in the file. Using the newest
- * like rather than today means an export from last week still works.
+ * like rather than today means an export from last week still works. Likes without a
+ * date (ts 0) are always kept, since there's no telling when they're from.
  */
 export function filterLikes(likes: LikedReel[], opts: { days: number; includePosts: boolean }): LikedReel[] {
   const newest = likes.reduce((m, r) => Math.max(m, r.ts), 0);
-  const cutoff = opts.days > 0 && newest ? newest - opts.days * 86400 : -Infinity;
-  return likes.filter((r) => r.ts >= cutoff && (opts.includePosts || r.kind === "reel"));
+  const cutoff = opts.days > 0 && newest ? newest - windowSecs(opts.days) : -Infinity;
+  return likes.filter((r) => (r.ts <= 0 || r.ts >= cutoff) && (opts.includePosts || r.kind === "reel"));
+}
+
+/** The time ranges offered, in days (0 = everything). */
+export const DAY_OPTIONS = [
+  [7, "Last 7 days"],
+  [14, "Last 2 weeks"],
+  [30, "Last month"],
+  [90, "Last 3 months"],
+  [0, "Everything"],
+] as const;
+
+/** Seconds between the oldest and newest dated likes. */
+function spanSecs(likes: LikedReel[]): number {
+  let oldest = Infinity;
+  let newest = 0;
+  for (const { ts } of likes) if (ts > 0) (oldest = Math.min(oldest, ts)), (newest = Math.max(newest, ts));
+  return newest ? newest - oldest : 0;
+}
+
+/**
+ * The time range to start on after an import: the shortest that covers the whole file, up to
+ * 3 months. "Everything" is only ever picked by hand, because each reel in the range gets
+ * checked with Instagram and a years-long export has thousands.
+ */
+export function fitDays(likes: LikedReel[]): number {
+  const span = spanSecs(likes);
+  return DAY_OPTIONS.find(([d]) => d > 0 && span <= windowSecs(d))?.[0] ?? 90;
+}
+
+/**
+ * How many days of liking the chosen range really holds, for reels-per-day: a month picked on a
+ * 10-day export is 10 days. At least a week, so one busy evening doesn't look like a habit.
+ */
+export function activeDays(likes: LikedReel[], days: number): number {
+  const span = Math.max(7, Math.ceil(spanSecs(likes) / DAY));
+  return days ? Math.min(days, span) : span;
 }

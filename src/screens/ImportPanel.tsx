@@ -1,15 +1,7 @@
 import { useRef, useState } from "react";
-import { parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
+import { DAY_OPTIONS, fitDays, parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
 import { useCheckStatus, usePlayablePool } from "../lib/checkReels.ts";
 import { clearLikes, PHOTO_POSTS_ENABLED, setImportOpts, setLikes, type ImportOpts } from "../lib/storage.ts";
-
-export const DAY_OPTIONS = [
-  [7, "Last 7 days"],
-  [14, "Last 2 weeks"],
-  [30, "Last month"],
-  [90, "Last 3 months"],
-  [0, "Everything"],
-] as const;
 
 export function ImportPanel({
   likes,
@@ -33,8 +25,10 @@ export function ImportPanel({
     setError("");
     try {
       const parsed = await parseLikesFile(file);
+      const next = { ...opts, days: fitDays(parsed) }; // start on the range they exported
       setLikes(parsed);
-      onChange(parsed, opts);
+      setImportOpts(next);
+      onChange(parsed, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

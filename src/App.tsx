@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clearKicked, registerPoolCount, socket, useGame } from "./lib/game.ts";
-import type { LikedReel } from "./lib/parseLikes.ts";
+import { activeDays, type LikedReel } from "./lib/parseLikes.ts";
 import { getImportOpts, getLikes, isDebugPath, isTvPath, type ImportOpts } from "./lib/storage.ts";
 import { checkReels, usePlayablePool } from "./lib/checkReels.ts";
 import { Debug } from "./screens/Debug.tsx";
@@ -46,8 +46,8 @@ export function App() {
   registerPoolCount(() => pool.length); // current before the socket's auto-rejoin can read it
   // Re-send whenever the import changes or we (re)join a lobby, so a refresh never leaves the server at 0.
   // The days those reels span (for the "doomscroller" / "most employed" cards at the end):
-  // the chosen window, or for "Everything" the span of the likes themselves.
-  const poolDays = opts.days || spanDays(pool);
+  // the chosen window, or less if the export doesn't go back that far.
+  const poolDays = useMemo(() => activeDays(likes, opts.days), [likes, opts.days]);
   const saved = pool.filter((r) => r.via === "saved").length;
   const poolVia = saved === 0 ? "liked" : saved === pool.length ? "saved" : "both";
   useEffect(() => {
@@ -99,12 +99,4 @@ export function App() {
       {screen}
     </>
   );
-}
-
-/** Days between the oldest and newest reel, at least 1. */
-function spanDays(pool: LikedReel[]): number {
-  if (!pool.length) return 0;
-  let lo = Infinity, hi = 0;
-  for (const r of pool) (lo = Math.min(lo, r.ts)), (hi = Math.max(hi, r.ts));
-  return Math.max(1, Math.ceil((hi - lo) / 86400));
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
-import { parseLikesJson, parseLikesFile, filterLikes, fixMojibake, ImportError } from "../src/lib/parseLikes.ts";
+import { parseLikesJson, parseLikesFile, activeDays, filterLikes, fitDays, fixMojibake, ImportError } from "../src/lib/parseLikes.ts";
 
 const load = (p: string) => JSON.parse(readFileSync(p, "utf8"));
 
@@ -66,6 +66,28 @@ describe("filterLikes", () => {
     expect(month.length).toBeLessThan(32);
     expect(filterLikes(likes, { days: 0, includePosts: true })).toHaveLength(32);
     expect(filterLikes(likes, { days: 0, includePosts: false }).every((l) => l.kind === "reel")).toBe(true);
+  });
+});
+
+describe("time ranges", () => {
+  const at = (...days: number[]) => days.map((d, i) => ({ code: `code${i}`, kind: "reel" as const, ts: 1_700_000_000 + d * 86400 }));
+  const undated = { code: "undated", kind: "reel" as const, ts: 0 };
+
+  it("starts on the shortest range that covers the export, never on everything", () => {
+    expect([3, 7, 10, 25, 31, 60, 92, 200].map((d) => fitDays(at(0, d)))).toEqual([7, 7, 14, 30, 30, 90, 90, 90]);
+  });
+  it("loses no reels on the range it starts on", () => {
+    for (const d of [7, 31, 92]) {
+      const likes = [...at(0, d), undated];
+      expect(filterLikes(likes, { days: fitDays(likes), includePosts: false })).toHaveLength(3);
+    }
+  });
+  it("counts the days really covered, at least a week, ignoring undated reels", () => {
+    expect(activeDays(at(0, 35), 90)).toBe(35);
+    expect(activeDays(at(0, 200), 30)).toBe(30);
+    expect(activeDays(at(0, 2), 90)).toBe(7);
+    expect(activeDays([...at(0, 200), undated], 0)).toBe(200);
+    expect(activeDays([undated], 0)).toBe(7);
   });
 });
 

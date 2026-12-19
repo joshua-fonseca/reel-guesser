@@ -1,8 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Thumb } from "../components/Thumb.tsx";
-import { filterLikes, parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
+import { DAY_OPTIONS, filterLikes, fitDays, parseLikesFile, type LikedReel } from "../lib/parseLikes.ts";
 import { getDead, getImportOpts, getLikes, subscribeDead } from "../lib/storage.ts";
-import { DAY_OPTIONS } from "./ImportPanel.tsx";
 
 /**
  * /debug: every reel thumbnail in an export, for a chosen time range. Starts with what's already
@@ -26,7 +25,9 @@ export function Debug() {
     setBusy(true);
     setError("");
     try {
-      setLikes(await parseLikesFile(file));
+      const parsed = await parseLikesFile(file);
+      setLikes(parsed);
+      setDays(fitDays(parsed));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
