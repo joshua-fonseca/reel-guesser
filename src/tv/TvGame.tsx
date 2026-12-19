@@ -1,8 +1,8 @@
 import { socket } from "../lib/game.ts";
-import { playersById, ranked } from "../lib/estimate.ts";
+import { medalFor, playersById, ranked, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
@@ -38,9 +38,9 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
     <ol className="board">
       {ranked(v)
         .slice(0, limit)
-        .map((p, i) => (
+        .map((p) => (
           <li key={p.id}>
-            <span className="rank">{i + 1}</span>
+            <span className="rank">{rankOf(v, p)}</span>
             <Avatar a={p.avatar} />
             <span className="nm">
               {p.name} {p.streak >= 3 && <small>🔥{p.streak}</small>}
@@ -188,7 +188,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
 
 export function TvResults({ v }: { v: LobbyView }) {
   const list = ranked(v);
-  const medals = ["🥇", "🥈", "🥉"];
+  const winners = list.filter((p) => p.score > 0 && rankOf(v, p) === 1);
   return (
     <main className="tv tv-center">
       <FunCards v={v} />
@@ -196,17 +196,22 @@ export function TvResults({ v }: { v: LobbyView }) {
       <div className="divider" aria-hidden="true">
         <span />
       </div>
-      {list[0] && (
+      {winners.length === 1 && (
         <p className="winner">
-          <Avatar a={list[0].avatar} className="big" />
-          <b>{list[0].name}</b> knows you all too well.
+          <Avatar a={winners[0].avatar} className="big" />
+          <b>{winners[0].name}</b> knows you all too well.
+        </p>
+      )}
+      {winners.length > 1 && (
+        <p className="winner tied">
+          <PlayerList players={winners} /> tied for first. they know you all too well.
         </p>
       )}
       <Awards v={v} />
       <ol className={`board final${list.length > 5 ? " two-col" : ""}`} style={{ "--half": Math.ceil(list.length / 2) } as CSSProperties}>
-        {list.map((p, i) => (
+        {list.map((p) => (
           <li key={p.id}>
-            <span className="rank">{medals[i] ?? i + 1}</span>
+            <span className="rank">{medalFor(v, p) ?? rankOf(v, p)}</span>
             <Avatar a={p.avatar} />
             <span className="nm">{p.name}</span>
             <b>{p.score}</b>
@@ -216,7 +221,54 @@ export function TvResults({ v }: { v: LobbyView }) {
       <button className="btn primary" onClick={() => socket.emit("backToLobby")}>
         back to lobby
       </button>
+      <HowCalculated v={v} />
     </main>
+  );
+}
+
+/** A tiny corner link that opens the rules behind every number on the results screen. Keep in step with server/lobby.ts. */
+function HowCalculated({ v }: { v: LobbyView }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const fun = funWinners(v);
+  const maths = (players: PublicPlayer[]) =>
+    players.slice(0, 3).map((p) => `${p.name}: ${p.poolCount} ÷ ${p.poolDays} days = ${perDay(p)} per day`).join(", ");
+  return (
+    <>
+      <button className="link debug-link calc-link" onClick={() => box.current?.showModal()}>
+        awards calculation
+      </button>
+      {/* a click on the dialog itself (not its contents) is a click on the backdrop */}
+      <dialog ref={box} className="calc" aria-labelledby="calc-title" onClick={(e) => e.target === box.current && box.current.close()}>
+        <div className="calc-body">
+          <h2 id="calc-title">how it's calculated</h2>
+          <dl>
+            <dt>points</dt>
+            <dd>
+              Guess right: 100{v.settings.speedBonus && ", plus up to 50 for being fast"}. Guess wrong: 0. If it's your reel, you get 100 × the share of votes that named you, so 3 out of 6 votes is 50.
+            </dd>
+            <dt>most voted for</dt>
+            <dd>Most votes received on reels that weren't theirs. It doesn't change anyone's points.</dd>
+            <dt>most based fyp / most vile fyp</dt>
+            <dd>Most Yeah!s and most Nah!s in total on their reels. You can't react to your own. If a reel belongs to several people, they all get the count.</dd>
+            {fun && (
+              <>
+                <dt>doomscroller final boss / most employed</dt>
+                <dd>
+                  Most and fewest reels per day: reels in the time range they picked, divided by the days those cover (at least 7).
+                  <small>{maths(fun.most)}</small>
+                  <small>{maths(fun.least)}</small>
+                </dd>
+              </>
+            )}
+            <dt>ties</dt>
+            <dd>Tied players share the award, or the same place and medal on the scoreboard.</dd>
+          </dl>
+          <button className="btn small" onClick={() => box.current?.close()}>
+            close
+          </button>
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -243,18 +295,27 @@ const WINDOW_LABEL: Record<number, string> = { 7: "the last 7 days", 14: "the la
  * by reels per day, and each shows their own count and window.
  */
 function FunCards({ v }: { v: LobbyView }) {
-  const counted = v.players.filter((p) => p.poolCount > 0 && p.poolDays > 0);
-  if (counted.length < 2) return null;
-  const rate = (p: PublicPlayer) => p.poolCount / p.poolDays;
-  const hi = Math.max(...counted.map(rate));
-  const lo = Math.min(...counted.map(rate));
-  if (hi === lo) return null;
+  const fun = funWinners(v);
+  if (!fun) return null;
   return (
     <>
-      <FunCard side="left" title="doomscroller final boss" players={counted.filter((p) => rate(p) === hi)} />
-      <FunCard side="right" title="most employed" players={counted.filter((p) => rate(p) === lo)} />
+      <FunCard side="left" title="doomscroller final boss" players={fun.most} />
+      <FunCard side="right" title="most employed" players={fun.least} />
     </>
   );
+}
+
+const reelsPerDay = (p: PublicPlayer) => p.poolCount / p.poolDays;
+const perDay = (p: PublicPlayer) => reelsPerDay(p).toFixed(1);
+
+/** Who has the most and fewest reels per day, or null when there's nobody to compare. */
+function funWinners(v: LobbyView): { most: PublicPlayer[]; least: PublicPlayer[] } | null {
+  const counted = v.players.filter((p) => p.poolCount > 0 && p.poolDays > 0);
+  const rates = counted.map(reelsPerDay);
+  const hi = Math.max(...rates);
+  const lo = Math.min(...rates);
+  if (counted.length < 2 || hi === lo) return null;
+  return { most: counted.filter((p) => reelsPerDay(p) === hi), least: counted.filter((p) => reelsPerDay(p) === lo) };
 }
 
 function FunCard({ side, title, players }: { side: "left" | "right"; title: string; players: PublicPlayer[] }) {
@@ -279,7 +340,8 @@ function FunCard({ side, title, players }: { side: "left" | "right"; title: stri
           </svg>
           <b>{p.name}</b>
           <small>
-            {p.poolCount} {p.poolCount === 1 ? "reel" : "reels"} {p.poolVia === "both" ? "liked or saved" : p.poolVia} in {WINDOW_LABEL[p.poolDays] ?? `the last ${p.poolDays} days`}
+            {p.poolCount} {p.poolCount === 1 ? "reel" : "reels"} {p.poolVia === "both" ? "liked or saved" : p.poolVia} in {WINDOW_LABEL[p.poolDays] ?? `the last ${p.poolDays} days`}{" "}
+            <span className="rate">({perDay(p)} per day)</span>
           </small>
         </div>
       ))}

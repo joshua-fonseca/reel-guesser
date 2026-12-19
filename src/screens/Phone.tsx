@@ -1,6 +1,6 @@
 // What players see on their phones while the TV runs the show.
 import { leaveLobby, socket } from "../lib/game.ts";
-import { playersById, ranked } from "../lib/estimate.ts";
+import { playersById, medalFor, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import type { ReactNode } from "react";
 import type { LobbyView } from "../../shared/types.ts";
@@ -10,7 +10,7 @@ import { ReactFigure } from "../components/ReactFigure.tsx";
 function Me({ v }: { v: LobbyView }) {
   const me = v.players.find((p) => p.id === v.you);
   if (!me) return null;
-  const rank = ranked(v).findIndex((p) => p.id === me.id) + 1;
+  const rank = rankOf(v, me);
   return (
     <div className="me-bar">
       <span>
@@ -185,13 +185,11 @@ function ReactButton({ v, value }: { v: LobbyView; value: 1 | -1 }) {
 }
 
 export function PhoneResults({ v }: { v: LobbyView }) {
-  const list = ranked(v);
-  const rank = list.findIndex((p) => p.id === v.you) + 1;
-  const me = list[rank - 1];
+  const me = v.players.find((p) => p.id === v.you);
   return (
     <main className="page phone-center">
-      <Avatar a={["🥇", "🥈", "🥉"][rank - 1] ?? me?.avatar} className="huge" />
-      <h1>you finished #{rank}</h1>
+      <Avatar a={(me && medalFor(v, me)) ?? me?.avatar} className="huge" />
+      <h1>you finished #{me && rankOf(v, me)}</h1>
       <p className="hint">
         {me?.score} points · results are on the TV
       </p>
