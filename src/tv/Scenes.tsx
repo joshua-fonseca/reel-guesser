@@ -20,7 +20,7 @@ type Players = (PublicPlayer | undefined)[];
 const faint = "color-mix(in srgb, currentColor 10%, transparent)";
 
 /** A pen-wobble filter: strokes are nudged by low-frequency noise, like a hand-drawn line. */
-function Pen({ id }: { id: string }) {
+export function Pen({ id }: { id: string }) {
   return (
     <filter id={id} x="-5%" y="-5%" width="110%" height="110%">
       <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" />

@@ -8,6 +8,7 @@ import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { ReactFigure } from "../components/ReactFigure.tsx";
+import { Pen } from "./Scenes.tsx";
 
 export function TvReroll({ v, offset }: { v: LobbyView; offset: number }) {
   const done = v.players.filter((p) => p.pickedCount > 0).length;
@@ -195,6 +196,7 @@ export function TvResults({ v }: { v: LobbyView }) {
   const medals = ["🥇", "🥈", "🥉"];
   return (
     <main className="tv tv-center">
+      <FunCards v={v} />
       <h1>game over</h1>
       <div className="divider" aria-hidden="true">
         <span />
@@ -235,6 +237,58 @@ function YeahNah({ up, n }: { up: boolean; n: number }) {
     <>
       {n} <ReactFigure up={up} className="award-fig" /> {up ? "Yeah!" : "Nah!"}{n === 1 ? "" : " 's"}
     </>
+  );
+}
+
+const WINDOW_LABEL: Record<number, string> = { 7: "the last 7 days", 14: "the last 2 weeks", 30: "the last month", 90: "the last 3 months" };
+
+/**
+ * Two just-for-fun cards beside the results: who scrolls the most ("doomscroller final boss")
+ * and the least ("most employed"). Players can pick different time windows, so they're ranked
+ * by reels per day, and each shows their own count and window.
+ */
+function FunCards({ v }: { v: LobbyView }) {
+  const counted = v.players.filter((p) => p.poolCount > 0 && p.poolDays > 0);
+  if (counted.length < 2) return null;
+  const rate = (p: PublicPlayer) => p.poolCount / p.poolDays;
+  const hi = Math.max(...counted.map(rate));
+  const lo = Math.min(...counted.map(rate));
+  if (hi === lo) return null;
+  return (
+    <>
+      <FunCard side="left" title="doomscroller final boss" players={counted.filter((p) => rate(p) === hi)} />
+      <FunCard side="right" title="most employed" players={counted.filter((p) => rate(p) === lo)} />
+    </>
+  );
+}
+
+function FunCard({ side, title, players }: { side: "left" | "right"; title: string; players: PublicPlayer[] }) {
+  const pen = `fun-pen-${side}`;
+  return (
+    <aside className={`fun-card ${side}`}>
+      <svg width="0" height="0" aria-hidden="true">
+        <Pen id={pen} />
+      </svg>
+      <h3>{title}</h3>
+      {players.slice(0, 3).map((p) => (
+        <div key={p.id} className="fun-who">
+          <span className="fun-frame">
+            {/* a wobbly hand-drawn box around the emote, and a squiggle under it */}
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path filter={`url(#${pen})`} d="M8 10 Q50 5 93 9 Q96 50 91 92 Q50 96 7 90 Q4 50 8 10 Z" />
+            </svg>
+            <Avatar a={p.avatar} />
+          </span>
+          <svg className="fun-squiggle" viewBox="0 0 100 14" aria-hidden="true">
+            <path filter={`url(#${pen})`} d="M4 9 Q16 1 28 8 T52 8 T76 8 T96 6" />
+          </svg>
+          <b>{p.name}</b>
+          <small>
+            {p.poolCount} {p.poolCount === 1 ? "reel" : "reels"} in {WINDOW_LABEL[p.poolDays] ?? `the last ${p.poolDays} days`}
+          </small>
+        </div>
+      ))}
+    </aside>
   );
 }
 

@@ -4,3 +4,4 @@ dist
 test/fixtures/private
 .DS_Store
 .playwright-mcp
+secret/

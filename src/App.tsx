@@ -28,9 +28,12 @@ export function App() {
 
   registerPoolCount(() => pool.length); // current before the socket's auto-rejoin can read it
   // Re-send whenever the import changes or we (re)join a lobby, so a refresh never leaves the server at 0.
+  // The days those reels span (for the "doomscroller" / "most employed" cards at the end):
+  // the chosen window, or for "Everything" the span of the likes themselves.
+  const poolDays = opts.days || spanDays(pool);
   useEffect(() => {
-    if (view?.role === "player") socket.emit("poolCount", pool.length);
-  }, [pool.length, view?.code, view?.role]);
+    if (view?.role === "player") socket.emit("poolCount", pool.length, poolDays);
+  }, [pool.length, poolDays, view?.code, view?.role]);
 
   const onImport = (l: LikedReel[], o: ImportOpts) => {
     setLikesState(l);
@@ -75,4 +78,12 @@ export function App() {
       {screen}
     </>
   );
+}
+
+/** Days between the oldest and newest reel, at least 1. */
+function spanDays(pool: LikedReel[]): number {
+  if (!pool.length) return 0;
+  let lo = Infinity, hi = 0;
+  for (const r of pool) (lo = Math.min(lo, r.ts)), (hi = Math.max(hi, r.ts));
+  return Math.max(1, Math.ceil((hi - lo) / 86400));
 }

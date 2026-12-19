@@ -5,7 +5,7 @@ import { addDead, getDead, getPickState, setPickState, type PickState } from "..
 import { Thumb } from "../components/Thumb.tsx";
 import { TimerBar } from "../components/Timer.tsx";
 import type { LobbyView } from "../../shared/types.ts";
-import { dealHand, replaceInHand, rerollHand } from "../lib/hand.ts";
+import { dealHand, replaceInHand, rerollHand, swapOne } from "../lib/hand.ts";
 
 function draw(key: string, pool: LikedReel[], n: number): PickState {
   return { key, ...dealHand(pool, n) };
@@ -51,9 +51,13 @@ export function Reroll({ v, offset, pool }: { v: LobbyView; offset: number; pool
         {!canReroll && ` You only have ${pool.length} reels in range, so they're all in.`}
       </p>
       <div className="thumb-grid" key={rolls}>
-        {state.picks.map((r) => (
-          <Thumb key={r.code} code={r.code} kind={r.kind} creator={r.creator} onFail={() => onFail(r.code)} />
-        ))}
+        {state.picks.map((r) => {
+          const thumb = <Thumb key={r.code} code={r.code} kind={r.kind} creator={r.creator} onFail={() => onFail(r.code)} />;
+          if (!v.perks?.includes("swapOne")) return thumb;
+          // A perk from the server: tap a thumbnail to swap just that reel.
+          const tap = () => setState((s) => ({ ...s, ...(swapOne(s, pool, r.code, (c) => getDead().has(c)) ?? {}) }));
+          return <div key={r.code} onClick={tap}>{thumb}</div>;
+        })}
       </div>
       {canReroll && (
         <button

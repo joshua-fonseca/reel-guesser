@@ -46,6 +46,7 @@ export interface PublicPlayer {
   avatar: string;
   connected: boolean;
   poolCount: number; // how many reels they have imported (0 = not ready)
+  poolDays: number; // how many days those reels span: their chosen time window, or for "Everything" the span of their likes
   pickedCount: number; // how many picks the server holds during reroll
   score: number;
   streak: number;
@@ -79,6 +80,8 @@ export interface Award {
 
 export interface LobbyView {
   code: string;
+  /** Extra abilities for this player only, from the server's optional local config (e.g. "swapOne"). */
+  perks?: string[];
   phase: Phase;
   you: string;
   role: Role; // "screen" = the TV that hosts and shows the reels; "player" = a phone
@@ -102,7 +105,7 @@ export interface ClientToServer {
   /** A phone joins (or rejoins) as a player; the TV rejoins with role "screen". */
   join: (p: { code: string; playerId: string; name?: string; avatar?: string; poolCount?: number; role?: Role }, ack: Ack<{ code: string }>) => void;
   leave: () => void;
-  poolCount: (n: number) => void;
+  poolCount: (n: number, days?: number) => void;
   settings: (s: Partial<Settings>) => void;
   start: (ack: Ack) => void;
   picks: (reels: Reel[]) => void;

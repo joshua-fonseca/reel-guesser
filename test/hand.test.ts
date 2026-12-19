@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dealHand, replaceInHand, rerollHand } from "../src/lib/hand.ts";
+import { dealHand, replaceInHand, rerollHand, swapOne } from "../src/lib/hand.ts";
 
 const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ code: `r${i}` }));
 const unique = (a: { code: string }[]) => new Set(a.map((r) => r.code)).size === a.length;
@@ -54,5 +54,26 @@ describe("replaceInHand", () => {
   it("just drops it when there's nothing left to deal", () => {
     const h = replaceInHand({ picks: [R("a"), R("b")], reserve: [] }, "a");
     expect(h.picks.map((r) => r.code)).toEqual(["b"]);
+  });
+});
+
+describe("swapOne", () => {
+  it("swaps just the tapped reel, keeps the rest in place, and puts the old one back in the deck", () => {
+    const p = pool(15);
+    const h = dealHand(p, 10);
+    const tapped = h.picks[3].code;
+    const s = swapOne(h, p, tapped)!;
+    expect(s.picks.map((r, i) => r.code === h.picks[i].code)).toEqual([true, true, true, false, true, true, true, true, true, true]);
+    expect(unique(s.picks)).toBe(true);
+    expect(s.reserve.some((r) => r.code === tapped)).toBe(true);
+  });
+
+  it("reshuffles the rest of the pool when the undealt reels run out, and does nothing with no other reels", () => {
+    const p = pool(12);
+    const h = { picks: p.slice(0, 10), reserve: [] };
+    const s = swapOne(h, p, "r0")!;
+    expect(["r10", "r11"]).toContain(s.picks[0].code);
+    expect(swapOne({ picks: p.slice(0, 10), reserve: [] }, p.slice(0, 10), "r0")).toBeNull();
+    expect(swapOne(h, p, "r0", (c) => c === "r10")!.picks[0].code).toBe("r11"); // skips dead reels
   });
 });

@@ -54,3 +54,21 @@ export function replaceInHand<T extends { code: string }>(hand: Hand<T>, code: s
   else picks.splice(i, 1);
   return { picks, reserve };
 }
+
+/**
+ * Swap one reel in the hand for the next undealt one (reshuffling the rest of the pool once
+ * those run out). The swapped-out reel goes back in the deck. Null if there's nothing to swap in.
+ */
+export function swapOne<T extends { code: string }>(hand: Hand<T>, pool: T[], code: string, isDead: (code: string) => boolean = () => false, rand = Math.random): Hand<T> | null {
+  const i = hand.picks.findIndex((r) => r.code === code);
+  if (i < 0) return null;
+  const inHand = new Set(hand.picks.map((r) => r.code));
+  const ok = (r: T) => !inHand.has(r.code) && !isDead(r.code); // never deal a deleted / private reel again
+  let next = hand.reserve.filter(ok);
+  if (!next.length) next = shuffle(pool.filter(ok), rand);
+  if (!next.length) return null;
+  const [swap, ...rest] = next;
+  const picks = hand.picks.slice();
+  picks[i] = swap;
+  return { picks, reserve: [...rest, hand.picks[i]] };
+}

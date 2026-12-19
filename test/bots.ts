@@ -51,7 +51,11 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
 
 const join = (b: Bot, code: string, i: number) =>
   new Promise<void>((res, rej) =>
-    b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => (r.ok ? res() : rej(new Error(r.error)))),
+    b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => {
+      if (!r.ok) return rej(new Error(r.error));
+      b.s.emit("poolCount", 60 + ((i * 37) % 140), 30); // like a phone: its reel count over the last month
+      res();
+    }),
   );
 
 function assert(c: unknown, msg: string) {

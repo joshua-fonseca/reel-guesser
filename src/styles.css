@@ -245,6 +245,25 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .tv-home .btn.primary { padding: 1.1rem 2.4rem; font-size: 1.2rem; }
 .tv-timer { width: min(40rem, 100%); }
 .tv-center .board { width: min(36rem, 100%); }
+/* "doomscroller final boss" / "most employed": hand-drawn cards floating either side of the results */
+.fun-card { --gap: calc((100vw - 60rem) / 2); --w: min(16rem, calc(var(--gap) - 2rem)); --amp: .35rem; --float-dur: 6s; --float-delay: 0s; --float-dir: normal; position: fixed; top: 50%; width: var(--w); display: flex; flex-direction: column; align-items: center; gap: .9rem; text-align: center; font-family: "Ink Free", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", "Comic Sans MS", cursive; animation: float var(--float-dur) ease-in-out var(--float-delay) infinite var(--float-dir); }
+/* centred in the empty space either side of the 60rem results column */
+.fun-card.left { left: calc((var(--gap) - var(--w)) / 2); margin-top: -10rem; }
+.fun-card.right { right: calc((var(--gap) - var(--w)) / 2); margin-top: -8rem; --float-dur: 7s; --float-delay: -2s; --float-dir: reverse; }
+.fun-card h3 { margin: 0; font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
+.fun-card.left h3 { rotate: -4deg; }
+.fun-card.right h3 { rotate: 3deg; }
+.fun-who { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.fun-frame { position: relative; width: 5.2rem; height: 5.2rem; display: grid; place-items: center; }
+.fun-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fun-frame .av { font-size: 3.4rem; }
+.fun-card svg path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.fun-squiggle { width: 4.5rem; height: .9rem; overflow: visible; }
+.fun-card b { font-weight: 400; font-size: 1.25rem; }
+.fun-card small { font-size: 1.05rem; color: var(--muted); }
+/* only where there's room beside the results column */
+@media (max-width: 1499px) { .fun-card { display: none; } }
+@media (prefers-reduced-motion: reduce) { .fun-card { animation: none; } }
 .winner { display: flex; align-items: center; gap: .8rem; font-size: 1.4rem; margin: 0; }
 /* end-of-game awards, in a row under the winner */
 .awards { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem 1.2rem; }

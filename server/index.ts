@@ -2,7 +2,7 @@ import express from "express";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { execFileSync } from "node:child_process";
@@ -19,6 +19,27 @@ const EMPTY_LOBBY_TTL_MS = 2 * 60_000; // no players and the TV gone → removed
 const VIDEO_WAIT_MS = 15_000; // longest a round's watch clock waits for its video
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
+
+// Optional local config from a git-ignored folder: extra abilities for some players. It runs only
+// here on the server, so phones only ever see their own perks, never who gets them or why.
+type Perks = { perks?: (name: string) => string[] };
+const perksFile = path.join(root, "secret", "perks.ts");
+const local: Perks = existsSync(perksFile)
+  ? await import(pathToFileURL(perksFile).href).catch((e) => (console.error("secret/perks.ts didn't load:", e), {}))
+  : {};
+
+/** A player's view, plus any perks they have. */
+function viewFor(lobby: Lobby, id: string, now: number) {
+  const v = lobby.view(id, now);
+  const name = lobby.players.get(id)?.name;
+  let perks: unknown = [];
+  try {
+    if (name && local.perks) perks = local.perks(name);
+  } catch (e) {
+    console.error("secret/perks.ts threw:", e);
+  }
+  return Array.isArray(perks) && perks.length ? { ...v, perks: perks.map(String) } : v;
+}
 
 const lobbies = new Map<string, Lobby>();
 const timers = new Map<string, NodeJS.Timeout>();
@@ -198,7 +219,7 @@ function holdForVideo(lobby: Lobby): void {
 function sync(lobby: Lobby): void {
   const now = Date.now();
   lobby.lastActive = now;
-  for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", lobby.view(id, now));
+  for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", viewFor(lobby, id, now));
 
   if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") {
     // Look up the current + next couple of reels ahead of time.
@@ -338,7 +359,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("poolCount", (n) => act((l, me) => l.setPoolCount(me, Number(n) || 0)));
+  socket.on("poolCount", (n, days) => act((l, me) => l.setPoolCount(me, Number(n) || 0, Number(days) || 0)));
   socket.on("settings", (patch) => act((l, me) => l.updateSettings(me, isObj(patch) ? patch : {})));
   socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
   socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));
@@ -356,7 +377,7 @@ io.on("connection", (socket) => {
     }
     const now = Date.now();
     l.lastActive = now; // tapping counts as activity, so the idle sweep leaves the lobby open
-    for (const sock of socketsOf(l.code, s.playerId)) sock.emit("state", l.view(s.playerId, now));
+    for (const sock of socketsOf(l.code, s.playerId)) sock.emit("state", viewFor(l, s.playerId, now));
   });
   socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
   socket.on("next", () => act((l, me) => l.next(me, Date.now())));

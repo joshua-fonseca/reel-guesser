@@ -29,6 +29,7 @@ interface Player {
   avatar: string;
   connected: boolean;
   poolCount: number;
+  poolDays: number;
   picks: Reel[];
   score: number;
   streak: number;
@@ -225,6 +226,7 @@ export class Lobby {
       avatar: cleanAvatar(p.avatar) || "🙂",
       connected: true,
       poolCount: Math.max(0, (p.poolCount ?? 0) | 0),
+      poolDays: 0,
       picks: [],
       score: 0,
       streak: 0,
@@ -263,9 +265,12 @@ export class Lobby {
     return [...this.players.values()].filter((p) => p.connected).length + (this.screenConnected ? 1 : 0);
   }
 
-  setPoolCount(id: string, n: number): void {
+  setPoolCount(id: string, n: number, days = 0): void {
     const p = this.players.get(id);
-    if (p && (this.phase === "lobby" || this.phase === "results")) p.poolCount = Math.max(0, n | 0);
+    if (p && (this.phase === "lobby" || this.phase === "results")) {
+      p.poolCount = Math.max(0, n | 0);
+      p.poolDays = Math.min(36500, Math.max(0, days | 0));
+    }
   }
 
   // ---------- host controls ----------
@@ -605,6 +610,7 @@ export class Lobby {
         avatar: p.avatar,
         connected: p.connected,
         poolCount: p.poolCount,
+        poolDays: p.poolDays,
         pickedCount: p.picks.length,
         score: p.score,
         streak: p.streak,
