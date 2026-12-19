@@ -136,13 +136,13 @@ function useSeats(players: PublicPlayer[], layout: typeof RING_ONLY): (PublicPla
   const ids = new Set(players.map((p) => p.id));
   for (const id of seatOf.current.keys()) if (!ids.has(id)) seatOf.current.delete(id);
   const taken = new Set(seatOf.current.values());
+  const free = Array.from({ length: MAX_PLAYERS }, (_, s) => s).filter((s) => !taken.has(s));
   for (const p of players) {
     if (seatOf.current.has(p.id)) continue;
-    const free = Array.from({ length: MAX_PLAYERS }, (_, s) => s).filter((s) => !taken.has(s));
     const spot = pickSpot(free, layout.firstScene);
     if (spot === undefined) break;
     seatOf.current.set(p.id, spot);
-    taken.add(spot);
+    free.splice(free.indexOf(spot), 1);
   }
   const spots: (PublicPlayer | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
   for (const p of players) {

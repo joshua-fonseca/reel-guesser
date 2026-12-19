@@ -22,7 +22,6 @@ const dist = path.join(root, "dist");
 
 const lobbies = new Map<string, Lobby>();
 const timers = new Map<string, NodeJS.Timeout>();
-const ownerTimers = new Map<string, NodeJS.Timeout>(); // when an owner lights up on the "who voted" grid
 /** socket.id → where that socket sits. playerId is the public id (or the TV's screen id). */
 const seats = new Map<string, { code: string; playerId: string }>();
 
@@ -78,8 +77,6 @@ const isLive = (l: Lobby) => l.screenConnected || l.players.size > 0;
 function removeLobby(code: string): void {
   clearTimeout(timers.get(code));
   timers.delete(code);
-  clearTimeout(ownerTimers.get(code));
-  ownerTimers.delete(code);
   lobbies.delete(code);
 }
 
@@ -201,7 +198,6 @@ function holdForVideo(lobby: Lobby): void {
 function sync(lobby: Lobby): void {
   const now = Date.now();
   lobby.lastActive = now;
-  lobby.refreshOwners(now); // e.g. a voter left, so the "one voter left" rule may apply now
   for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", lobby.view(id, now));
 
   if (lobby.phase === "watch" || lobby.phase === "guess" || lobby.phase === "reveal") {
@@ -212,25 +208,15 @@ function sync(lobby: Lobby): void {
     if (lobby.waitingForVideo) holdForVideo(lobby);
   }
 
-  // An owner's tile on the "who voted" grid lights up on its own timer, so push an update then.
-  clearTimeout(ownerTimers.get(lobby.code));
-  const light = lobby.nextOwnerLight();
-  if (light !== null)
-    ownerTimers.set(
-      lobby.code,
-      setTimeout(() => {
-        if (lobby.lightDueOwners(Date.now())) sync(lobby);
-        else if (lobby.phase === "guess") sync(lobby); // fired a hair early: re-arm
-      }, Math.max(0, light - now)),
-    );
-
+  // One timer per lobby: the phase deadline, or an owner lighting up on the "who voted" grid.
   clearTimeout(timers.get(lobby.code));
-  if (lobby.deadline !== null) {
+  const wake = lobby.nextWake();
+  if (wake !== null) {
     timers.set(
       lobby.code,
       setTimeout(() => {
         if (lobby.tick(Date.now())) sync(lobby);
-      }, Math.max(0, lobby.deadline - now) + 20),
+      }, Math.max(0, wake - now) + 20),
     );
   }
 }
@@ -357,7 +343,15 @@ io.on("connection", (socket) => {
   socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
   socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));
   socket.on("vote", (target) => act((l, me) => l.vote(me, String(target), Date.now())));
-  socket.on("react", (r) => act((l, me) => l.react(me, Number(r))));
+  // A Yeah!/Nah! tap only changes the tapper's own screen, so only they get an update.
+  socket.on("react", (r) => {
+    const l = lobbyOf();
+    const s = seat();
+    if (!l || !s) return;
+    l.react(s.playerId, Number(r));
+    const now = Date.now();
+    for (const sock of socketsOf(l.code, s.playerId)) sock.emit("state", l.view(s.playerId, now));
+  });
   socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
   socket.on("next", () => act((l, me) => l.next(me, Date.now())));
   socket.on("endGame", () => act((l, me) => l.endGame(me)));

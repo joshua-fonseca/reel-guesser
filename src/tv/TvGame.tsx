@@ -1,8 +1,8 @@
 import { socket } from "../lib/game.ts";
-import { ranked } from "../lib/estimate.ts";
+import { playersById, ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { startMusic, stopMusic } from "../lib/tvAudio.ts";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
@@ -62,7 +62,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   }, [voting]);
   useEffect(() => stopMusic, []);
   const byId = new Map(v.players.map((p) => [p.id, p]));
-  const owners = (r.ownerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as PublicPlayer[];
+  const owners = playersById(v, r.ownerIds);
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
   // Reveal: who got it (and for how much), then the wrong guesses grouped by who they named, most votes first.
   const right = voters.filter((p) => (r.gains?.[p.id] ?? 0) > 0);
@@ -121,26 +121,24 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
           <>
             <div className="liked-by">
               <span className="liked-by-label">liked by</span>
-              {owners.map((o, i) => (
-                <span key={o.id} className="liked-by-owner">
-                  <Avatar a={o.avatar} />
-                  <b>{o.name}</b>
-                  {(r.gains?.[o.id] ?? 0) > 0 && <small className="owner-pts">+{r.gains![o.id]}</small>}
-                  {i < owners.length - 1 && <span className="comma">,</span>}
-                </span>
-              ))}
+              <PlayerList
+                players={owners}
+                className="liked-by-owner"
+                item={(o) => (
+                  <>
+                    <Avatar a={o.avatar} />
+                    <b>{o.name}</b>
+                    {(r.gains?.[o.id] ?? 0) > 0 && <small className="owner-pts">+{r.gains![o.id]}</small>}
+                  </>
+                )}
+              />
             </div>
             {owners.length > 1 && <small>shared like! either name counted.</small>}
             <div className={`got-it${right.length > 5 ? " many" : ""}`}>
               {right.length ? (
                 <>
                   <b className="pts">{ptsLabel}</b>
-                  {right.map((p, i) => (
-                    <span key={p.id} className="who">
-                      <Who p={p} />
-                      {i < right.length - 1 && <span className="comma">,</span>}
-                    </span>
-                  ))}
+                  <PlayerList players={right} />
                 </>
               ) : (
                 <span className="nobody">nobody got it</span>
@@ -226,32 +224,23 @@ export function TvResults({ v }: { v: LobbyView }) {
 
 const AWARD_COUNT: Record<Award["key"], (n: number) => string> = {
   voted: (n) => `people voted for them on others' reels ${n} ${n === 1 ? "time" : "times"}`,
-  based: (n) => `${n} 👍`,
-  vile: (n) => `${n} 👎`,
+  based: (n) => `${n} ${n === 1 ? "Yeah!" : "Yeah!s"}`,
+  vile: (n) => `${n} ${n === 1 ? "Nah!" : "Nah!s"}`,
 };
 
 /** The end-of-game awards: most voted for (wrongly), most liked and most disliked reels. */
 function Awards({ v }: { v: LobbyView }) {
-  const byId = new Map(v.players.map((p) => [p.id, p]));
   if (!v.awards?.length) return null;
   return (
     <ul className="awards">
       {v.awards.map((a) => {
-        const winners = a.playerIds.map((id) => byId.get(id)).filter(Boolean) as PublicPlayer[];
         return (
           <li key={a.key}>
             <small>🏆 {a.title}</small>
             <span className="award-who">
-              {winners.map((p, i) => (
-                <span key={p.id} className="who">
-                  <Who p={p} />
-                  {i < winners.length - 1 && <span className="comma">,</span>}
-                </span>
-              ))}
+              <PlayerList players={playersById(v, a.playerIds)} />
             </span>
-            <small className="award-count">
-              {AWARD_COUNT[a.key](a.count)}
-            </small>
+            <small>{AWARD_COUNT[a.key](a.count)}</small>
           </li>
         );
       })}
@@ -261,7 +250,7 @@ function Awards({ v }: { v: LobbyView }) {
 
 /**
  * Everyone in the lobby as a tile, greyed out until they vote. The owner never votes; the
- * server lights them up at the moment of a random real vote, so the grid can't give them away.
+ * server lights them up on their own at a random moment, so the grid can't give them away.
  */
 function VotedGrid({ v }: { v: LobbyView }) {
   const voted = new Set(v.round?.voted ?? []);
@@ -295,5 +284,24 @@ function Who({ p }: { p: PublicPlayer }) {
       <Avatar a={p.avatar} />
       {p.name}
     </span>
+  );
+}
+
+/** Players in a row, comma separated. Each is an emote and name unless `item` draws it. */
+function PlayerList({ players, className = "who", item }: { players: PublicPlayer[]; className?: string; item?: (p: PublicPlayer) => ReactNode }) {
+  return (
+    <>
+      {players.map((p, i) => (
+        <span key={p.id} className={className}>
+          {item ? item(p) : (
+            <>
+              <Avatar a={p.avatar} />
+              {p.name}
+            </>
+          )}
+          {i < players.length - 1 && <span className="comma">,</span>}
+        </span>
+      ))}
+    </>
   );
 }

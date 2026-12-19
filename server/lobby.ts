@@ -35,8 +35,8 @@ interface Player {
   joinedAt: number;
   // For the end-of-game awards:
   wrongVotes: number; // times someone guessed you on a reel that wasn't yours
-  likes: number; // 👍 on your reels
-  dislikes: number; // 👎 on your reels
+  likes: number; // Yeah!s on your reels
+  dislikes: number; // Nah!s on your reels
 }
 
 export interface Round {
@@ -173,7 +173,7 @@ export class Lobby {
   /** Owners whose moment was already pulled forward because only two voters were left. */
   private pulledOwners = new Set<string>();
   rand: () => number = Math.random;
-  /** 👍 (1) / 👎 (-1) on the current reel, by player. Credited to its owners when the round ends. */
+  /** Yeah! (1) / Nah! (-1) on the current reel, by player. Credited to its owners when the round ends. */
   reactions = new Map<string, 1 | -1>();
   gains: Record<string, number> = {};
   notice?: string;
@@ -244,16 +244,18 @@ export class Lobby {
   }
 
   /** Voluntary leave (or kick). Mid-game we keep their seat so their reels still count. */
-  removePlayer(id: string): void {
+  removePlayer(id: string, now = Date.now()): void {
     if (!this.players.has(id)) return;
     if (this.phase === "lobby" || this.phase === "results") this.players.delete(id);
     else this.players.get(id)!.connected = false;
+    this.refreshOwners(now); // one voter fewer can bring on the "two voters left" rule
   }
 
-  setConnected(id: string, connected: boolean): void {
+  setConnected(id: string, connected: boolean, now = Date.now()): void {
     if (id === this.hostId) this.screenConnected = connected;
     const p = this.players.get(id);
     if (p) p.connected = connected;
+    this.refreshOwners(now);
   }
 
   get connectedCount(): number {
@@ -303,6 +305,7 @@ export class Lobby {
     this.requireHost(by);
     this.players.delete(target);
     if (this.phase === "watch" || this.phase === "guess") this.votes.delete(target);
+    this.refreshOwners(Date.now());
   }
 
   /** Host skips a reel that won't load (no points awarded). */
@@ -381,8 +384,8 @@ export class Lobby {
    * tile besides their own (it would be the owner), so once only two real voters are left, each
    * owner's moment moves to a fraction of a second from now, lighting it on its own update.
    * If the second-to-last vote still beats that, the owner lights with that vote: only the
-   * voter who cast it could tell, and they've already voted. Called after votes and on every
-   * sync (a voter leaving changes the count too).
+   * voter who cast it could tell, and they've already voted. Called whenever votes or the set
+   * of voters change.
    */
   refreshOwners(now: number): void {
     if (this.phase !== "guess") return;
@@ -400,8 +403,8 @@ export class Lobby {
     }
   }
 
-  /** Lights the owners whose moment has come. The server calls this from its own timer, so an
-   *  owner never lights in the same update as a real vote. Returns true if any lit. */
+  /** Lights the owners whose moment has come. Only `tick` (the server's timer) calls this, so
+   *  an owner never lights in the same update as a real vote. Returns true if any lit. */
   lightDueOwners(now: number): boolean {
     if (this.phase !== "guess") return false;
     let any = false;
@@ -415,11 +418,17 @@ export class Lobby {
     return [...this.votes.keys(), ...this.litOwners].sort(); // sorted: arrival order would give owners away too
   }
 
-  /** When the next owner is due to light (so the server can set its timer), or null. */
+  /** When the next owner is due to light, or null. */
   nextOwnerLight(): number | null {
     if (this.phase !== "guess") return null;
     const due = [...this.ownerShowsAt].filter(([id]) => !this.litOwners.has(id)).map(([, at]) => at);
     return due.length ? Math.min(...due) : null;
+  }
+
+  /** When the server should next call `tick`: the phase deadline or an owner lighting up. */
+  nextWake(): number | null {
+    const times = [this.deadline, this.nextOwnerLight()].filter((t): t is number => t !== null);
+    return times.length ? Math.min(...times) : null;
   }
 
   /**
@@ -468,9 +477,10 @@ export class Lobby {
 
   // ---------- clock ----------
 
-  /** Advance if the deadline has passed. Returns true if anything changed. */
+  /** Light any owners that are due, and advance if the deadline has passed. Returns true if anything changed. */
   tick(now: number): boolean {
-    if (this.deadline === null || now < this.deadline) return false;
+    const lit = this.lightDueOwners(now);
+    if (this.deadline === null || now < this.deadline) return lit;
     switch (this.phase) {
       case "reroll":
         this.beginGame(now);
@@ -558,20 +568,23 @@ export class Lobby {
       p.score += pts;
       this.gains[p.id] = pts;
     }
-    // "Most voted for" award: someone was named on a reel that wasn't theirs.
+    // One pass over the votes: right ones score the owners, wrong ones count towards the
+    // "most voted for" award (named on a reel that wasn't theirs).
+    let named = 0;
     for (const v of this.votes.values()) {
-      const t = this.players.get(v.target);
-      if (t && !round.ownerIds.includes(v.target)) t.wrongVotes++;
+      if (round.ownerIds.includes(v.target)) named++;
+      else {
+        const t = this.players.get(v.target);
+        if (t) t.wrongVotes++;
+      }
     }
     // Owners score too: the more people who guessed it was theirs, the more they get.
-    const cast = [...this.votes.values()];
-    const named = cast.filter((v) => round.ownerIds.includes(v.target)).length;
+    const ownerPts = ownerPoints(named, this.votes.size);
     for (const id of round.ownerIds) {
       const p = this.players.get(id);
       if (!p) continue;
-      const pts = ownerPoints(named, cast.length);
-      p.score += pts;
-      this.gains[id] = pts;
+      p.score += ownerPts;
+      this.gains[id] = ownerPts;
     }
     this.phase = "reveal";
     this.deadline = null; // the host presses Next

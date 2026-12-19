@@ -1,6 +1,6 @@
 // What players see on their phones while the TV runs the show.
 import { leaveLobby, socket } from "../lib/game.ts";
-import { ranked } from "../lib/estimate.ts";
+import { playersById, ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import type { ReactNode } from "react";
 import type { LobbyView } from "../../shared/types.ts";
@@ -99,7 +99,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
   }
 
   // reveal: Kahoot-style full-screen result
-  const owners = (r.ownerIds ?? []).map((id) => byId.get(id)?.name).filter(Boolean).join(" & ");
+  const owners = playersById(v, r.ownerIds).map((p) => p.name).join(" & ");
   const gain = r.gains?.[v.you] ?? 0;
   if (r.isYours) {
     const fooled = Object.values(r.votes ?? {}).filter((g) => !(r.ownerIds ?? []).includes(g)).length;

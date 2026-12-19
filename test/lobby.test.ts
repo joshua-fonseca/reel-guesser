@@ -180,7 +180,8 @@ describe("rounds", () => {
     expect(lobby.view(TV, t).round!.voted).toEqual([]);
     lobby.vote(v1, owner, at + 5); // a vote just after the moment, before the timer fires:
     expect(lobby.view(TV, at + 5).round!.voted).toEqual([v1]); // still only the voter
-    expect(lobby.lightDueOwners(at + 6)).toBe(true); // the timer: the owner lights on its own
+    expect(lobby.nextWake()).toBe(at); // the server's one timer wakes for it…
+    expect(lobby.tick(at + 6)).toBe(true); // …and the owner lights on its own
     expect(lobby.view(TV, at + 6).round!.voted).toEqual([v1, owner].sort());
     expect(lobby.nextOwnerLight()).toBeNull();
     expect(lobby.view(TV, t).round!).not.toHaveProperty("votedCount"); // the true count would give it away
@@ -199,7 +200,7 @@ describe("rounds", () => {
     expect(soon).toBeLessThan(late);
     expect(soon - (t + 100)).toBeLessThanOrEqual(900);
     expect(lobby.view(v3, t + 100).round!.voted).toEqual([v1]); // not lit with v1's vote
-    lobby.lightDueOwners(soon);
+    lobby.tick(soon);
     expect(lobby.view(v3, soon).round!.voted).toEqual([v1, owner].sort()); // on its own
     lobby.vote(v2, owner, soon + 10);
     expect(lobby.view(v3, soon + 10).round!.voted).toEqual([v1, v2, owner].sort());
@@ -227,9 +228,8 @@ describe("rounds", () => {
     const late = lobby.ownerShowsAt.get(owner)!;
     lobby.vote(v1, owner, t);
     lobby.vote(v2, owner, t);
-    lobby.setConnected(v1, false);
-    lobby.setConnected(v2, false); // 3 voters still here, none of them has voted
-    lobby.refreshOwners(t);
+    lobby.setConnected(v1, false, t);
+    lobby.setConnected(v2, false, t); // 3 voters still here, none of them has voted
     expect(lobby.litOwners.size).toBe(0);
     expect(lobby.ownerShowsAt.get(owner)).toBe(late); // not even pulled forward
   });
@@ -341,7 +341,6 @@ describe("buildRounds cap", () => {
 });
 
 describe("reactions and awards", () => {
-  const TVID = TV;
   beforeEach(() => setup(4));
   const playRound = (votes: Record<string, string>, reacts: Record<string, number>) => {
     const owner = lobby.rounds[lobby.roundIndex].ownerIds[0];
@@ -352,7 +351,7 @@ describe("reactions and awards", () => {
   };
 
   it("react: only after voting (or in the reveal), never on your own reel, can be changed or taken back", () => {
-    lobby.start(TVID, t);
+    lobby.start(TV, t);
     for (const i of [0, 1, 2, 3]) lobby.setPicks(`p${i}`, [{ code: `c${i}xxxxxx`, kind: "reel" }]);
     lobby.tick(lobby.deadline!); // reroll → watch
     const owner = lobby.rounds[0].ownerIds[0];
@@ -376,7 +375,7 @@ describe("reactions and awards", () => {
     lobby.react(b, 5); // nonsense: ignored
     lobby.react(a, 0); // taken back
     expect([...lobby.reactions]).toEqual([[c, -1]]);
-    lobby.next(TVID, t); // credited to the owner
+    lobby.next(TV, t); // credited to the owner
     expect(lobby.reactions.size).toBe(0);
     expect(lobby.players.get(owner)!.dislikes).toBe(1);
     expect(lobby.players.get(owner)!.likes).toBe(0);
@@ -384,7 +383,7 @@ describe("reactions and awards", () => {
   });
 
   it("awards go to the most wrongly-named, most liked and most disliked; ties share; zero means no award", () => {
-    lobby.start(TVID, t);
+    lobby.start(TV, t);
     for (const i of [0, 1, 2, 3]) lobby.setPicks(`p${i}`, [{ code: `c${i}xxxxxx`, kind: "reel" }]);
     lobby.tick(lobby.deadline!);
     const o1 = playRound({}, {}); // nobody votes: times out
@@ -392,14 +391,14 @@ describe("reactions and awards", () => {
     const others = ["p0", "p1", "p2", "p3"].filter((p) => p !== o1);
     lobby.react(others[0], 1);
     lobby.react(others[1], 1);
-    lobby.endGame(TVID); // credits the reveal's reactions
+    lobby.endGame(TV); // credits the reveal's reactions
     expect(lobby.phase).toBe("results");
-    const awards = lobby.view(TVID, t).awards!;
+    const awards = lobby.view(TV, t).awards!;
     expect(awards.map((a) => a.key)).toEqual(["based"]); // no wrong votes, no dislikes → no award
     expect(awards[0]).toMatchObject({ title: "most based fyp", playerIds: [o1], count: 2 });
     // a new game starts everyone from zero
-    lobby.backToLobby(TVID);
-    lobby.start(TVID, t);
+    lobby.backToLobby(TV);
+    lobby.start(TV, t);
     expect(lobby.players.get(o1)!.likes).toBe(0);
   });
 

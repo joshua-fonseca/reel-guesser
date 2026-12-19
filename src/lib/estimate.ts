@@ -1,4 +1,4 @@
-import type { LobbyView } from "../../shared/types.ts";
+import type { LobbyView, PublicPlayer } from "../../shared/types.ts";
 
 export function estimate(v: LobbyView) {
   const s = v.settings;
@@ -9,3 +9,9 @@ export function estimate(v: LobbyView) {
 }
 
 export const ranked = (v: LobbyView) => [...v.players].sort((a, b) => b.score - a.score);
+
+/** The players with these ids, in that order (anyone who has left is skipped). */
+export function playersById(v: LobbyView, ids: readonly string[] = []): PublicPlayer[] {
+  const byId = new Map(v.players.map((p) => [p.id, p]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}

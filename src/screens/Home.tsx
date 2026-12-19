@@ -28,7 +28,8 @@ export function Home({
   useEffect(() => {
     const box = grid.current;
     const on = box?.querySelector<HTMLElement>(".avatar-pick.on");
-    if (box && on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.offsetHeight / 2; // offsetTop is relative to the box
+    if (box && on)
+      box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - on.offsetHeight) / 2;
   }, []);
 
   const ready = name.trim().length > 0 && poolCount > 0;
