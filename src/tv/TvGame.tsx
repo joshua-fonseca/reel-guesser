@@ -152,8 +152,8 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
                           <Avatar a={target.avatar} />
                           {target.name}
                         </span>
-                        <span className="by-label">received {by.length} {by.length === 1 ? "vote" : "votes"} from</span>
-                        <span className="by">{by.map((p) => <Who key={p.id} p={p} />)}</span>
+                        <span className="by-label">received {by.length} {by.length === 1 ? "vote" : "votes"} from:</span>
+                        <span className="by"><PlayerList players={by} /></span>
                       </li>
                     ))}
                   </ul>
@@ -188,9 +188,10 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
 
 export function TvResults({ v }: { v: LobbyView }) {
   const list = ranked(v);
+  const cols = list.length > 15 ? 4 : list.length > 10 ? 3 : list.length > 5 ? 2 : 1;
   const winners = list.filter((p) => p.score > 0 && rankOf(v, p) === 1);
   return (
-    <main className="tv tv-center">
+    <main className="tv tv-center tv-results">
       <FunCards v={v} />
       <h1>game over</h1>
       <div className="divider" aria-hidden="true">
@@ -204,11 +205,12 @@ export function TvResults({ v }: { v: LobbyView }) {
       )}
       {winners.length > 1 && (
         <p className="winner tied">
-          <PlayerList players={winners} /> tied for first. they know you all too well.
+          <PlayerList players={winners} max={4} /> tied for first. they know you all too well.
         </p>
       )}
       <Awards v={v} />
-      <ol className={`board final${list.length > 5 ? " two-col" : ""}`} style={{ "--half": Math.ceil(list.length / 2) } as CSSProperties}>
+      <div className="breath" />
+      <ol className={`board final${cols > 1 ? " cols" : ""}${cols === 4 ? " four" : ""}`} style={{ "--cols": cols, "--half": Math.ceil(list.length / cols) } as CSSProperties}>
         {list.map((p) => (
           <li key={p.id}>
             <span className="rank">{medalFor(v, p) ?? rankOf(v, p)}</span>
@@ -218,6 +220,7 @@ export function TvResults({ v }: { v: LobbyView }) {
           </li>
         ))}
       </ol>
+      <div className="breath" />
       <button className="btn primary" onClick={() => socket.emit("backToLobby")}>
         back to lobby
       </button>
@@ -359,7 +362,7 @@ function Awards({ v }: { v: LobbyView }) {
           <li key={a.key}>
             <small>🏆 {a.title}</small>
             <span className="award-who">
-              <PlayerList players={playersById(v, a.playerIds)} />
+              <PlayerList players={playersById(v, a.playerIds)} max={3} />
             </span>
             <small className={a.key === "voted" ? "" : "award-count"}>{AWARD_COUNT[a.key](a.count)}</small>
           </li>
@@ -398,18 +401,9 @@ function EndGame() {
   );
 }
 
-/** A player's emote and name, inline. */
-function Who({ p }: { p: PublicPlayer }) {
-  return (
-    <span className="who">
-      <Avatar a={p.avatar} />
-      {p.name}
-    </span>
-  );
-}
-
-/** Players in a row, comma separated. Each is an emote and name unless `item` draws it. */
-function PlayerList({ players, className = "who", item }: { players: PublicPlayer[]; className?: string; item?: (p: PublicPlayer) => ReactNode }) {
+/** Players in a row, comma separated, "+N more" past `max`. Each is an emote and name unless `item` draws it. */
+function PlayerList({ players: all, max = all.length, className = "who", item }: { players: PublicPlayer[]; max?: number; className?: string; item?: (p: PublicPlayer) => ReactNode }) {
+  const players = all.slice(0, max);
   return (
     <>
       {players.map((p, i) => (
@@ -423,6 +417,7 @@ function PlayerList({ players, className = "who", item }: { players: PublicPlaye
           {i < players.length - 1 && <span className="comma">,</span>}
         </span>
       ))}
+      {all.length > max && <span className={className}>+{all.length - max} more</span>}
     </>
   );
 }

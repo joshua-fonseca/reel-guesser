@@ -1,6 +1,9 @@
 // Types shared by the server and the browser client.
 
 export const MAX_PLAYERS = 20;
+export const MAX_NAME = 10; // characters; keeps 20 names readable on the phones and the TV
+/** Trims a name to MAX_NAME, dropping an emoji the cut would split in half. */
+export const cutName = (name: string) => name.trim().slice(0, MAX_NAME).replace(/[\uD800-\uDBFF]$/, "").trim();
 export const MIN_PLAYERS = 2;
 
 export type ReelKind = "reel" | "p";

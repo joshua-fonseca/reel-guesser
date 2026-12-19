@@ -13,13 +13,15 @@ export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal">;
  * it falls back to Instagram's embed, which needs one click on ▶.
  *
  * It plays while everyone's watching, pauses when voting opens, and at the reveal goes
- * back to the start (paused) so the host can watch the whole thing if they want.
+ * back to the start (paused). The host can then watch the whole thing, or continue from
+ * where voting cut it off.
  * The embed fallback can't be controlled from code, so none of that applies to it.
  */
 export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; phase: ReelPhase }) {
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [resumeAt, setResumeAt] = useState(0); // seconds; where the reel last stopped partway
   const ref = useRef<HTMLVideoElement>(null);
   const { reel: volume } = useVolumes();
 
@@ -42,12 +44,20 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
     };
   }, [code]);
 
+  /** Remembers where the reel stopped, unless it's at the very start or the end. */
+  const markSpot = (v: HTMLVideoElement) => {
+    if (v.currentTime > 0 && !v.ended) setResumeAt(v.currentTime);
+  };
+
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
-    if (phase === "guess") return void v.pause();
-    if (phase === "reveal") {
+    if (phase !== "watch") {
       v.pause();
+      markSpot(v);
+    }
+    if (phase === "guess") return;
+    if (phase === "reveal") {
       v.currentTime = 0;
       return;
     }
@@ -66,14 +76,13 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
     };
   }, [src, phase]);
 
-  const togglePlay = () => {
+  const playFrom = (seconds: number) => {
     const v = ref.current;
     if (!v) return;
-    if (v.paused) {
-      v.muted = false; // play() on an ended video starts it over by itself
-      setMuted(false);
-      v.play().catch(() => {});
-    } else v.pause();
+    v.currentTime = seconds;
+    v.muted = false;
+    setMuted(false);
+    v.play().catch(() => {});
   };
 
   if (src === undefined) return <div className="tv-reel loading">loading reel…</div>;
@@ -92,7 +101,10 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
         playsInline
         loop={phase === "watch"}
         onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)} // also fires when the reel reaches its end
+        onPause={(e) => {
+          setIsPlaying(false); // also fires when the reel reaches its end
+          markSpot(e.currentTarget);
+        }}
         onError={() => setSrc(null)}
       />
       {muted && (
@@ -108,9 +120,24 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
       )}
       <div className="reel-controls">
         {phase === "reveal" && (
-          <button className="btn small" onClick={togglePlay}>
-            {isPlaying ? "⏸ pause" : "▶ watch the whole reel"}
-          </button>
+          <div className="reel-buttons">
+            {isPlaying ? (
+              <button className="btn small" onClick={() => ref.current?.pause()}>
+                ⏸ pause
+              </button>
+            ) : (
+              <>
+                <button className="btn small" onClick={() => playFrom(0)}>
+                  ▶ watch the whole reel
+                </button>
+                {resumeAt > 0 && (
+                  <button className="btn small" onClick={() => playFrom(resumeAt)}>
+                    ▶ continue reel
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         )}
         <VolumeSlider which="reel" label="reel" />
       </div>

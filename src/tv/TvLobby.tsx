@@ -273,7 +273,7 @@ export function TvLobby({ v }: { v: LobbyView }) {
             {v.players.length < MIN_PLAYERS
               ? `need ${MIN_PLAYERS}+ players`
               : notReady.length
-                ? `waiting on ${notReady.map((p) => p.name).join(", ")} to import`
+                ? `waiting on ${notReady.length === 1 ? notReady[0].name : `${notReady.length} players`} to import`
                 : "start → everyone picks their reels"}
           </button>
           {err && <p className="error">{err}</p>}

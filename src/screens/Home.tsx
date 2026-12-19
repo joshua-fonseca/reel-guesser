@@ -4,6 +4,7 @@ import type { LikedReel } from "../lib/parseLikes.ts";
 import { getAvatar, getName, playerId, setAvatar, setName, type ImportOpts } from "../lib/storage.ts";
 import { ImportPanel } from "./ImportPanel.tsx";
 import { EMOTES } from "../../shared/emotes.ts";
+import { MAX_NAME, cutName } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 
 export function Home({
@@ -17,7 +18,7 @@ export function Home({
   poolCount: number;
   onImport: (likes: LikedReel[], opts: ImportOpts) => void;
 }) {
-  const [name, setN] = useState(getName());
+  const [name, setN] = useState(() => cutName(getName()));
   const [avatar, setA] = useState(getAvatar());
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("code")?.toUpperCase() ?? "");
   const [error, setError] = useState("");
@@ -61,7 +62,7 @@ export function Home({
 
       <section className="card">
         <h2>2 · name and avatar</h2>
-        <input className="big" placeholder="your name" maxLength={20} value={name} onChange={(e) => setN(e.target.value)} />
+        <input className="big" placeholder={`name (max ${MAX_NAME} letters)`} maxLength={MAX_NAME} value={name} onChange={(e) => setN(e.target.value)} />
         <div className="avatars" ref={grid}>
           {EMOTES.map((e) => (
             <button key={e.id} className={`avatar-pick ${e.id === avatar ? "on" : ""}`} onClick={() => setA(e.id)} title={e.code} aria-label={e.code}>

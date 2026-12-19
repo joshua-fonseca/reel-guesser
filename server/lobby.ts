@@ -3,6 +3,7 @@ import { isEmoteId } from "../shared/emotes.ts";
 // and calls tick() when `deadline` passes. This keeps every rule unit-testable.
 import {
   DEFAULT_SETTINGS,
+  cutName,
   MAX_PLAYERS,
   MIN_PLAYERS,
   SETTING_LIMITS,
@@ -670,5 +671,5 @@ function cleanAvatar(a: unknown): string {
 }
 
 function cleanName(n: unknown): string {
-  return typeof n === "string" ? n.replace(/\s+/g, " ").trim().slice(0, 20) : "";
+  return typeof n === "string" ? cutName(n.replace(/\s+/g, " ")) : "";
 }

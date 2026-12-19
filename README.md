@@ -28,7 +28,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 
 ## Screenshots
 
-The TV (shared screen) next to what a phone shows at the same moment, through one round. More in [`screenshots/`](screenshots/). Reel thumbnails and videos are blurred on purpose.
+The TV (shared screen) next to what a phone shows at the same moment, through one round. More in [`screenshots/`](screenshots/). A full 20-player game with long names is in [`screenshots/large-lobby/`](screenshots/large-lobby/). To show friends how to play, use the numbered slides in [`screenshots/present/`](screenshots/present/). Reel thumbnails and videos are blurred on purpose.
 
 | Moment | TV | Phone |
 | --- | --- | --- |

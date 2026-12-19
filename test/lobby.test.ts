@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Lobby, buildRounds, makeCode, CODE_ALPHABET, GameError, scoreFor, ownerPoints, spreadOut, MAX_RUN } from "../server/lobby.ts";
-import { MAX_PLAYERS, type Reel } from "../shared/types.ts";
+import { MAX_NAME, MAX_PLAYERS, type Reel } from "../shared/types.ts";
 
 const reels = (prefix: string, n: number): Reel[] => Array.from({ length: n }, (_, i) => ({ code: `${prefix}code${i}`, kind: "reel" }));
 // Tests pin the public id so they can refer to players as "p0", "p1"…; the secret is what a device sends.
@@ -63,6 +63,14 @@ describe("membership", () => {
   it("rejects short or missing device secrets", () => {
     expect(() => lobby.addPlayer({ secret: "x", name: "Short" }, t)).toThrow(GameError);
     expect(() => lobby.addPlayer({ secret: undefined as any, name: "None" }, t)).toThrow(GameError);
+  });
+  it("cuts names to MAX_NAME characters", () => {
+    lobby.addPlayer({ ...P("long"), name: "  Sebastian   Longname " }, t);
+    const name = lobby.view("long", t).players.find((p) => p.id === "long")!.name;
+    expect(name).toBe("Sebastian");
+    expect(name.length).toBeLessThanOrEqual(MAX_NAME);
+    lobby.addPlayer({ ...P("emoji"), name: "Christina😀" }, t); // the emoji straddles the cut
+    expect(lobby.view("emoji", t).players.find((p) => p.id === "emoji")!.name).toBe("Christina");
   });
   it("rejects duplicate names and allows rejoin by id", () => {
     lobby.addPlayer(P("p1"), t);

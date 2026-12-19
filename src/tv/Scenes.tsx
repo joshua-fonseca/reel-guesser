@@ -42,18 +42,26 @@ function Scene({ name, vw, vh, spots, players, children }: { name: SceneName; vw
         </g>
       </svg>
       {spots.map((s, i) => (
-        <SceneSpot key={i} spot={s} vw={vw} vh={vh} p={players[i]} />
+        <SceneSpot key={i} spot={s} nameW={nameWidth(spots, i, vw)} vw={vw} vh={vh} p={players[i]} />
       ))}
     </div>
   );
 }
 
-function SceneSpot({ spot, vw, vh, p }: { spot: Spot; vw: number; vh: number; p?: PublicPlayer }) {
+/** Room for a name under the drawing, in % of its width: up to the nearest neighbour's, so long names never overlap. */
+function nameWidth(spots: Spot[], i: number, vw: number): number {
+  const nearest = Math.min(...spots.filter((_, j) => j !== i).map((s) => Math.abs(s.nameX - spots[i].nameX)));
+  return (nearest / vw) * 100 - 2;
+}
+
+function SceneSpot({ spot, nameW, vw, vh, p }: { spot: Spot; nameW: number; vw: number; vh: number; p?: PublicPlayer }) {
   const style = {
     "--av": `${(spot.size / vw) * 100}cqw`,
     "--x": `${(spot.x / vw) * 100}%`,
     "--y": `${(spot.y / vh) * 100}%`,
     "--name-x": `${(spot.nameX / vw) * 100}%`,
+    "--name-w": `${nameW}%`,
+    "--name-fit": `${nameW / 6.7}cqw`, // a wide 10-letter name is about 6.5 times its font size
     "--float-dur": `${5 + spot.float}s`,
     "--float-delay": `${-spot.float * 2}s`,
     "--float-dir": spot.float > 0.5 ? "reverse" : "normal",
@@ -230,8 +238,8 @@ export function BedroomScene({ players }: { players: Players }) {
       vh={160}
       players={players}
       spots={[
-        { x: 55, y: 40, size: 34, nameX: 30, float: 0.1 },
-        { x: 115, y: 40, size: 34, nameX: 138, float: 0.6 },
+        { x: 55, y: 40, size: 34, nameX: 22, float: 0.1 },
+        { x: 115, y: 40, size: 34, nameX: 142, float: 0.6 },
         { x: 262, y: 48, size: 34, nameX: 262, float: 0.3 },
       ]}
     >

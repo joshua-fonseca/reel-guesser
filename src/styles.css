@@ -172,11 +172,38 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 
 /* round */
 .round-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
-.vote-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; }
+.vote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .vote { position: relative; background: var(--surface); border: 1px solid var(--rule-soft); padding: .9rem .5rem; display: flex; flex-direction: column; align-items: center; gap: .25rem; cursor: pointer; transition: border-color .15s; }
 .vote:hover:not(:disabled) { border-color: var(--ink); }
 .vote .av { font-size: 1.9rem; }
 .vote:disabled { opacity: .4; }
+/* More names, smaller tiles, so nobody has to scroll to find someone while the clock runs:
+   3 columns from 5 names, 4 from 13 (a full lobby is 19 names in 5 rows). */
+.vote-grid:has(.vote:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vote-grid:has(.vote:nth-child(13)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.vote-grid:has(.vote:nth-child(5)) .vote { padding: clamp(.3rem, 1.2dvh, .9rem) .1rem; gap: .1rem; }
+.vote-grid:has(.vote:nth-child(5)) .vote .av { font-size: clamp(1.4rem, 3.4dvh, 1.9rem); }
+/* long names wrap onto a second line before they're cut short */
+.vote-grid:has(.vote:nth-child(5)) .vote { justify-content: center; }
+.vote-grid:has(.vote:nth-child(5)) .vote > span:last-child { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: .76rem; line-height: 1.2; }
+/* four columns: the text shrinks with the phone so a full-length name stays on one line */
+.vote-grid:has(.vote:nth-child(13)) .vote > span:last-child { font-size: clamp(.6rem, 2.8vw, .76rem); }
+.page:has(.vote:nth-child(5)) { padding-top: 1.25rem; padding-bottom: 1.25rem; gap: 1.1rem; }
+.page:has(.vote:nth-child(5)) .shhh { padding-top: 0; }
+.page:has(.vote:nth-child(5)) .shhh b { font-size: 2.4rem; }
+.page:has(.vote:nth-child(5)) .shhh p { margin-top: .2rem; }
+/* small phones, where the browser's own bars leave very little room */
+@media (max-height: 600px) {
+  .page:has(.vote-grid) { padding-top: .75rem; padding-bottom: .75rem; gap: .7rem; }
+  .page:has(.vote-grid) .shhh { padding-top: 0; }
+  .page:has(.vote-grid) .shhh b { font-size: 2rem; }
+  .page:has(.vote-grid) .shhh p { margin: 0; font-size: .85rem; }
+  .vote-grid:has(.vote:nth-child(5)) .vote { padding-block: .2rem; }
+  .vote-grid:has(.vote:nth-child(13)) { gap: .3rem; }
+  .vote-grid:has(.vote:nth-child(13)) .vote { padding: .15rem; }
+  .vote-grid:has(.vote:nth-child(13)) .vote .av { font-size: 1.2rem; }
+  .vote-grid:has(.vote:nth-child(13)) .vote > span:last-child { -webkit-line-clamp: 1; word-break: break-all; }
+}
 /* your own reel: everyone greyed out, "shhh." pinned to the bottom */
 .vote-grid.off .vote { filter: grayscale(1); cursor: default; }
 .owner-vote { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -195,10 +222,10 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .board li b { font-weight: 400; font-variant-numeric: tabular-nums; }
 .board li.me .nm { text-decoration: underline; text-underline-offset: .25em; }
 .board.final li:first-child { font-size: 1.15rem; }
-/* 6+ players: the final board splits into two columns so it fits on one screen with the awards */
-.board.final.two-col { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--half), auto); grid-template-columns: 1fr 1fr; column-gap: 3rem; width: min(56rem, 100%); }
-.board.final.two-col li { padding: .25rem 0; font-size: 1rem; }
-.board.final.two-col .av { font-size: 1.4rem; }
+/* 6+ players: the final board splits into columns (2, then 3 from 11, 4 from 16) so it fits on one screen with the awards */
+.board.final.cols { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--half), auto); grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: calc(6rem / var(--cols)); width: min(56rem, 100%); }
+.board.final.cols li { padding: .25rem 0; font-size: 1rem; }
+.board.final.cols .av { font-size: 1.4rem; }
 .rank { width: 2rem; text-align: center; }
 
 /* reroll grid: thumbnails only */
@@ -267,7 +294,7 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .fun-card h3 { margin: 0; font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
 .fun-card.left h3 { rotate: -4deg; }
 .fun-card.right h3 { rotate: 3deg; }
-.fun-who { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.fun-who { width: 100%; overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: center; gap: .2rem; }
 .fun-frame { position: relative; width: 5.2rem; height: 5.2rem; display: grid; place-items: center; }
 .fun-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .fun-frame .av { font-size: 3.4rem; }
@@ -283,6 +310,21 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .winner.tied { flex-wrap: wrap; justify-content: center; gap: .3rem .8rem; }
 /* end-of-game awards, in a row under the winner */
 .awards { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem 1.2rem; }
+/* results: everything on one screen, even with 20 players and big ties */
+.tv-results { gap: .9rem; height: 100dvh; }
+/* room around the leaderboard, given up first when a big tie needs the space (the margin cancels its extra flex gap) */
+.breath { flex: 0 1 1.8rem; min-height: 0; margin: -.45rem 0; }
+.tv-results h1 { line-height: 1.2; }
+.tv-results .awards { width: 100%; flex-wrap: nowrap; align-items: stretch; }
+.tv-results .awards li { flex: 0 1 auto; min-width: min-content; max-width: 22rem; padding: .5rem 1rem .4rem; }
+.tv-results .award-count { white-space: nowrap; }
+.tv-results .award-who { font-size: 1rem; gap: .1rem .8rem; overflow-wrap: anywhere; }
+.tv-results .board.final li { padding: .2rem 0; font-size: 1rem; }
+.tv-results .board.final .av { font-size: 1.4rem; }
+/* 16+ players, four columns: tighter rows so a full-length name fits beside a 4-digit score */
+.tv-results .board.final.four li { font-size: .88rem; gap: .35rem; }
+.tv-results .board.final.four .rank { width: 1.5rem; flex: none; }
+.tv-results .board.final.four .nm { text-align: left; }
 .awards li { display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 13rem; padding: .6rem 1.2rem .5rem; border: 1px solid var(--muted); }
 .awards small { color: var(--muted); }
 .awards small.award-count { display: inline-flex; align-items: center; gap: .35rem; color: var(--ink); font-size: 1.05rem; }
@@ -389,7 +431,7 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .liked-by .av { font-size: 2.2rem; }
 .who { display: inline-flex; align-items: center; gap: .4rem; }
 /* who got it, with a divider under it before the rest of the votes */
-.got-it { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; font-size: 1.5rem; margin: -.3rem 0 .4rem; padding-bottom: .9rem; border-bottom: 1px solid var(--ink); }
+.got-it { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; font-size: 1.5rem; margin: -.3rem 0 .4rem; padding: 0 0 .9rem 1.2rem; border-bottom: 1px solid var(--ink); }
 .got-it.many { font-size: 1.1rem; }
 .got-it .pts { color: var(--ok); font-weight: 400; font-variant-numeric: tabular-nums; }
 .got-it .av { font-size: 1.6rem; }
@@ -397,12 +439,14 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 /* comma-separated name lists ("liked by", "+100", awards); pulls the comma up to the name */
 .comma { margin-left: -.35em; color: var(--muted); }
 /* rows shrink as the list grows (--rows), so every wrong guess fits on screen even with 20 players */
-.also-voted { font-size: clamp(.62rem, calc((100dvh - 25rem) / (var(--rows) * 2.5)), 1rem); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content max-content 1fr; column-gap: 1.2rem; }
+.also-voted { font-size: clamp(.62rem, calc((100dvh - 25rem) / (var(--rows) * 2.5)), 1rem); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); column-gap: 1.2rem; overflow-wrap: anywhere; }
 /* rows share the list's columns, so "received … from" lines up after the longest name */
-.also-voted li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: .35em 0; border-bottom: 1px solid var(--rule-soft); }
+.also-voted li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: .25em; align-items: center; padding: .35em 0 .35em 1.2rem; border-bottom: 1px solid var(--rule-soft); }
 .also-voted .target { display: inline-flex; align-items: center; gap: .5rem; font-weight: 400; }
-.also-voted .by-label { color: var(--muted); }
-.also-voted .by { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; color: var(--muted); }
+.also-voted .by-label { font-weight: 400; }
+/* the voters, on their own line under the player they named */
+.also-voted .by { grid-column: 1 / -1; padding-left: 1.4rem; display: flex; flex-wrap: wrap; gap: .1rem .9rem; font-size: .85em; color: var(--muted); }
+.also-voted .by .who { max-width: 100%; }
 .also-voted .av { font-size: 1.5em; }
 .tv .av.big { font-size: 4rem; }
 /* Watch + vote: a grid of every player, greyed out until they vote. */
@@ -423,6 +467,8 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .round-head-right { display: flex; align-items: center; gap: 2rem; }
 .music-volume { width: 16rem; }
 .reel-controls { display: contents; } /* its button + slider sit straight in the .tv-reel column */
+.reel-buttons { display: flex; justify-content: center; gap: .5rem; max-width: 100%; }
+.reel-buttons .btn { white-space: nowrap; padding-inline: .6rem; }
 .reel-controls .btn { align-self: center; }
 .vol { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
 .vol input { width: 100%; accent-color: var(--ink); }
@@ -450,8 +496,9 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .scene-spot { --amp: calc(var(--av) * .08); position: absolute; inset: 0; pointer-events: none; }
 .scene-spot .seat-av { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: calc(var(--av) * 1.6); height: calc(var(--av) + 2 * var(--amp)); display: grid; place-items: center; }
 .scene-spot .seat-av .av { font-size: calc(var(--av) / 1.15); animation: float var(--float-dur) ease-in-out var(--float-delay) infinite var(--float-dir); }
-.scene-name { position: absolute; left: var(--name-x); top: 100%; transform: translateX(-50%); display: flex; align-items: baseline; gap: .3rem; white-space: nowrap; pointer-events: auto; font-size: min(.95rem, 2.2vh); padding-top: .15em; }
-.scene-name .seat-name { font-size: inherit; min-height: 0; }
+.scene-name { max-width: var(--name-w); position: absolute; left: var(--name-x); top: 100%; transform: translateX(-50%); display: flex; align-items: baseline; gap: .3rem; white-space: nowrap; pointer-events: auto; font-size: min(.95rem, 2.2vh, var(--name-fit)); padding-top: .15em; }
+.scene-name .seat-name { font-size: inherit; min-height: 0; min-width: 0; }
+.scene-name .tag { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: .65rem; line-height: 1; } /* under the name, so it takes none of its room */
 .scene-spot .kick { position: absolute; left: 100%; opacity: 0; transition: opacity .15s; } /* takes no width, so names stay centred */
 .scene-spot:hover .kick, .scene-name:hover .kick { opacity: 1; }
 .scene-spot.dim { opacity: .35; }

@@ -11,7 +11,7 @@ import { EMOTES } from "../shared/emotes.ts";
 const VIA = ["liked", "saved", "both"] as const;
 
 const [url = "http://localhost:3000", mode = "e2e", codeArg, nArg] = process.argv.slice(2);
-const NAMES = ["Alex", "Sam", "Jo", "Riley", "Casey", "Drew", "Max", "Taylor", "Jordan", "Quinn", "Avery", "Skyler", "Rowan", "Reese", "Parker", "Emery", "Kai", "Sage", "Remy", "Blake"];
+const NAMES = process.env.BOT_NAMES?.split(",") ?? ["Alex", "Sam", "Jo", "Riley", "Casey", "Drew", "Max", "Taylor", "Jordan", "Quinn", "Avery", "Skyler", "Rowan", "Reese", "Parker", "Emery", "Kai", "Sage", "Remy", "Blake"];
 const AV = EMOTES.slice(0, 20).map((e) => e.id);
 
 interface Bot { secret: string; id: string; s: Socket; v?: LobbyView; picksSent?: string }
@@ -55,7 +55,7 @@ function makeBot(i: number, shared: string[]): Promise<Bot> {
 
 const join = (b: Bot, code: string, i: number) =>
   new Promise<void>((res, rej) =>
-    b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % 20] + (i >= 20 ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => {
+    b.s.emit("join", { code, playerId: b.secret, name: NAMES[i % NAMES.length] + (i >= NAMES.length ? i : ""), avatar: AV[i % 20], poolCount: 60 }, (r: any) => {
       if (!r.ok) return rej(new Error(r.error));
       b.s.emit("poolCount", 60 + ((i * 37) % 140), 30, VIA[i % 3]); // like a phone: its reel count over the last month
       res();
