@@ -14,7 +14,7 @@ export function VolumeSlider({ which, label }: { which: keyof Volumes; label: st
   );
 }
 
-/** Voting-music volume, pinned to the TV's top-right corner. */
+/** The TV music volume, next to the light/dark switch. */
 export function MusicVolume() {
   return (
     <div className="music-volume">

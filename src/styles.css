@@ -414,7 +414,7 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .theme-switch button.on { background: var(--ink); color: var(--on-ink); }
 /* Pinned to the top-right of the page (scrolls away with it), and the screen below
    starts under it, so the switch never sits on top of content. */
-.tv-corner { position: absolute; top: 1rem; right: 1.5rem; z-index: 10; }
+.tv-corner { position: absolute; top: 1rem; right: 1.5rem; z-index: 10; display: flex; align-items: center; gap: 2rem; }
 .tv-corner + .tv { padding-top: 4.5rem; }
 
 /* ---------- on/off switch (flat, theme colours) ---------- */

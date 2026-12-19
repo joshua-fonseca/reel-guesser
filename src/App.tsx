@@ -9,7 +9,9 @@ import { PhoneLobby, PhoneResults, PhoneRound } from "./screens/Phone.tsx";
 import { TvHome } from "./tv/TvHome.tsx";
 import { TvLobby } from "./tv/TvLobby.tsx";
 import { TvReroll, TvResults, TvRound } from "./tv/TvGame.tsx";
-import { ThemeSwitch } from "./tv/VolumeControls.tsx";
+import { MusicVolume, ThemeSwitch } from "./tv/VolumeControls.tsx";
+import { playMusic } from "./lib/tvAudio.ts";
+import type { TrackName } from "./lib/tvTracks.ts";
 
 export function App() {
   const { view, offset, connected, kicked } = useGame();
@@ -21,6 +23,20 @@ export function App() {
     if (!isTvPath()) checkReels(pool.map((r) => r.code));
   }, [pool]);
   const tv = isTvPath() || view?.role === "screen";
+
+  // The TV's music follows the screen; nothing plays while a reel is on.
+  const track: TrackName | null = !tv
+    ? null
+    : !view
+      ? "home"
+      : view.phase === "lobby" || view.phase === "reroll"
+        ? "lobby"
+        : view.phase === "guess"
+          ? "vote"
+          : view.phase === "results"
+            ? "results"
+            : null;
+  useEffect(() => playMusic(track), [track]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("tv-mode", tv);
@@ -47,14 +63,15 @@ export function App() {
     else if (view.phase === "reroll") screen = <TvReroll v={view} offset={offset} />;
     else if (view.phase === "results") screen = <TvResults v={view} />;
     else screen = <TvRound v={view} offset={offset} />;
-    // The light/dark switch is always in the TV's top-right corner. During a round it
-    // sits in the round header instead, next to the music slider.
+    // The light/dark switch and music slider are always in the TV's top-right corner.
+    // During a round they sit in the round header instead.
     const inRound = view && (view.phase === "watch" || view.phase === "guess" || view.phase === "reveal");
     if (!inRound)
       screen = (
         <>
           <div className="tv-corner">
             <ThemeSwitch />
+            <MusicVolume />
           </div>
           {screen}
         </>

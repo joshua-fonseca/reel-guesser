@@ -2,8 +2,7 @@ import { socket } from "../lib/game.ts";
 import { playersById, ranked } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { startMusic, stopMusic } from "../lib/tvAudio.ts";
+import type { CSSProperties, ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
@@ -55,14 +54,7 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
 
 export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const r = v.round!;
-  const voting = v.phase === "guess";
 
-  // Voting music plays only while phones are voting.
-  useEffect(() => {
-    if (voting) startMusic();
-    else stopMusic();
-  }, [voting]);
-  useEffect(() => stopMusic, []);
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = playersById(v, r.ownerIds);
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
