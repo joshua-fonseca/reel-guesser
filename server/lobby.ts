@@ -1,10 +1,13 @@
+import { clock } from "./clock.ts";
 import { isEmoteId } from "../shared/emotes.ts";
 // Pure lobby/game state machine. No sockets, no timers: the caller passes `now`
 // and calls tick() when `deadline` passes. This keeps every rule unit-testable.
 import {
   DEFAULT_SETTINGS,
   cutName,
+  MAX_LIBRARY,
   MAX_PLAYERS,
+  MAX_SPEED_BONUS,
   MIN_PLAYERS,
   SETTING_LIMITS,
   type Award,
@@ -24,6 +27,9 @@ export function makeCode(rand = Math.random): string {
   return s;
 }
 
+const CODE_RE = /^[A-Za-z0-9_-]{5,64}$/; // an Instagram shortcode
+const LIBRARY_CODE_RE = /^[A-Za-z0-9_-]{5,20}$/; // longer ones are private-account posts, which are never dealt
+
 interface Player {
   id: string; // public: sent to every client, used for votes and display
   secret: string; // private: only this player's device knows it; proves who you are on (re)join
@@ -34,6 +40,7 @@ interface Player {
   poolDays: number;
   poolVia: Via | "both";
   picks: Reel[];
+  library: Map<string, Via>; // every reel they liked or saved, dealt or not
   score: number;
   streak: number;
   joinedAt: number;
@@ -73,16 +80,17 @@ export function clampSettings(cur: Settings, patch: Partial<Settings>): Settings
     const v = patch[k];
     if (typeof v === "number" && Number.isFinite(v)) next[k] = Math.round(Math.min(hi, Math.max(lo, v)));
   }
-  if (typeof patch.speedBonus === "boolean") next.speedBonus = patch.speedBonus;
+  for (const k of ["speedBonus", "sharedInHandsOnly"] as const) if (typeof patch[k] === "boolean") next[k] = patch[k];
   return next;
 }
 
 /**
  * Merge everyone's picks into rounds. A reel liked by several players becomes ONE
- * round with several owners. With a cap, rounds are drawn round-robin across players
+ * round with several owners, including players who liked it (it's in their `library`) but
+ * weren't dealt it. With a cap, rounds are drawn round-robin across players
  * so everyone is represented evenly.
  */
-export function buildRounds(players: { id: string; picks: Reel[] }[], maxRounds: number, rand = Math.random): Round[] {
+export function buildRounds(players: { id: string; picks: Reel[]; library?: Map<string, Via> }[], maxRounds: number, rand = Math.random): Round[] {
   const byCode = new Map<string, Round>();
   for (const p of players) {
     for (const r of p.picks) {
@@ -97,11 +105,22 @@ export function buildRounds(players: { id: string; picks: Reel[] }[], maxRounds:
       }
     }
   }
-  const all = [...byCode.values()];
+  for (const round of byCode.values())
+    for (const p of players) {
+      const via = p.library?.get(round.code);
+      if (!via || round.ownerIds.includes(p.id)) continue;
+      round.ownerIds.push(p.id);
+      round.ownerVia[p.id] = via;
+    }
+  // A reel everyone owns leaves nobody to vote, so leave it out (unless that's all there is).
+  const merged = [...byCode.values()];
+  const votable = merged.filter((r) => r.ownerIds.length < players.length);
+  const all = votable.length ? votable : merged;
   if (!maxRounds || maxRounds >= all.length) return spreadOut(all, rand);
 
+  const playable = new Set(all.map((r) => r.code));
   // Round-robin draw: each player's own reels in random order, take one per player per pass.
-  const queues = shuffle(players, rand).map((p) => shuffle(p.picks.map((r) => r.code), rand));
+  const queues = shuffle(players, rand).map((p) => shuffle(p.picks.map((r) => r.code).filter((c) => playable.has(c)), rand));
   const chosen = new Set<string>();
   while (chosen.size < maxRounds && queues.some((q) => q.length)) {
     for (const q of queues) {
@@ -144,16 +163,20 @@ export function spreadOut(rounds: Round[], rand = Math.random): Round[] {
   return best;
 }
 
-/** Points for owning a reel: 100 × the share of votes that named you (no speed bonus). */
+/** Points for owning a reel: 100 × the share of votes that named you or another owner (no speed bonus). */
 export function ownerPoints(correctVotes: number, totalVotes: number): number {
   return totalVotes ? Math.round((100 * correctVotes) / totalVotes) : 0;
 }
 
+/**
+ * 100 for a right guess. The speed bonus starts at MAX_SPEED_BONUS and falls quickest at the
+ * start (the 1.5 power), since most votes land in the first second or so.
+ */
 export function scoreFor(correct: boolean, answeredAt: number, guessStart: number, guessMs: number, speedBonus: boolean): number {
   if (!correct) return 0;
   if (!speedBonus) return 100;
   const frac = Math.max(0, Math.min(1, 1 - (answeredAt - guessStart) / guessMs));
-  return 100 + Math.round(50 * frac);
+  return 100 + Math.round(MAX_SPEED_BONUS * frac ** 1.5);
 }
 
 export class Lobby {
@@ -234,6 +257,7 @@ export class Lobby {
       poolDays: 0,
       poolVia: "liked",
       picks: [],
+      library: new Map(),
       score: 0,
       streak: 0,
       wrongVotes: 0,
@@ -253,14 +277,14 @@ export class Lobby {
   }
 
   /** Voluntary leave (or kick). Mid-game we keep their seat so their reels still count. */
-  removePlayer(id: string, now = Date.now()): void {
+  removePlayer(id: string, now = clock()): void {
     if (!this.players.has(id)) return;
     if (this.phase === "lobby" || this.phase === "results") this.players.delete(id);
     else this.players.get(id)!.connected = false;
     this.refreshOwners(now); // one voter fewer can bring on the "two voters left" rule
   }
 
-  setConnected(id: string, connected: boolean, now = Date.now()): void {
+  setConnected(id: string, connected: boolean, now = clock()): void {
     if (id === this.hostId) this.screenConnected = connected;
     const p = this.players.get(id);
     if (p) p.connected = connected;
@@ -277,6 +301,31 @@ export class Lobby {
       p.poolCount = Math.max(0, n | 0);
       p.poolDays = Math.min(36500, Math.max(0, days | 0));
       p.poolVia = via === "saved" || via === "both" ? via : "liked";
+    }
+  }
+
+  /** How many reel codes this lobby is holding for its players. */
+  get librarySize(): number {
+    let n = 0;
+    for (const p of this.players.values()) n += p.library.size;
+    return n;
+  }
+
+  /**
+   * Remember which reels a player liked or saved. Arrives in parts; `first` replaces the old list.
+   * Only used to build the rounds, so it's ignored during them.
+   */
+  addLibrary(id: string, part: { first?: unknown; liked?: unknown; saved?: unknown }): void {
+    const p = this.players.get(id);
+    if (!p || this.phase === "watch" || this.phase === "guess" || this.phase === "reveal") return;
+    if (part.first === true) p.library = new Map();
+    for (const via of ["liked", "saved"] as const) {
+      const codes = part[via];
+      if (!Array.isArray(codes)) continue;
+      for (const c of codes) {
+        if (p.library.size >= MAX_LIBRARY) return;
+        if (typeof c === "string" && LIBRARY_CODE_RE.test(c) && p.library.get(c) !== "liked") p.library.set(c, via);
+      }
     }
   }
 
@@ -318,7 +367,7 @@ export class Lobby {
     this.requireHost(by);
     this.players.delete(target);
     if (this.phase === "watch" || this.phase === "guess") this.votes.delete(target);
-    this.refreshOwners(Date.now());
+    this.refreshOwners(clock());
   }
 
   /** Host skips a reel that won't load (no points awarded). */
@@ -361,7 +410,7 @@ export class Lobby {
     const seen = new Set<string>();
     const clean: Reel[] = [];
     for (const r of reels) {
-      if (!r || typeof r.code !== "string" || !/^[A-Za-z0-9_-]{5,64}$/.test(r.code) || seen.has(r.code)) continue;
+      if (!r || typeof r.code !== "string" || !CODE_RE.test(r.code) || seen.has(r.code)) continue;
       seen.add(r.code);
       clean.push({
         code: r.code,
@@ -517,7 +566,8 @@ export class Lobby {
   }
 
   private beginGame(now: number): void {
-    const players = [...this.players.values()];
+    const { sharedInHandsOnly } = this.settings;
+    const players = [...this.players.values()].map((p) => ({ id: p.id, picks: p.picks, library: sharedInHandsOnly ? undefined : p.library }));
     this.rounds = buildRounds(players, this.settings.maxRounds);
     if (this.rounds.length === 0) {
       this.phase = "lobby";
@@ -525,6 +575,7 @@ export class Lobby {
       this.notice = "Nobody had any reels picked, so the game was cancelled.";
       return;
     }
+    for (const p of this.players.values()) p.library = new Map(); // done with; phones send it again for the next game
     this.roundIndex = -1;
     this.nextRound(now);
   }

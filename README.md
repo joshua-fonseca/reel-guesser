@@ -10,17 +10,22 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 2. **Phones.** Everyone scans the QR code, imports their Instagram export (the `.zip`, or
    `liked_posts.json` / `saved_posts.json` from inside it; saved posts play just like likes), picks a name and an emote (the top 100 trending on BetterTTV), and joins.
 3. **Settings (on the TV).** Reels per player (10–50), reroll time (default 30s), how long each reel
-   plays (default 10s), voting time (default 5s), a round cap, and an optional speed bonus.
+   plays (default 10s), voting time (default 5s), a round cap, and an optional speed bonus
+   (up to +100 for a right guess; it drops fastest in the first moments).
 4. **Reroll.** Each phone deals a random hand of N thumbnails from that person's likes. Don't like the
    hand? **Reroll all** (as many times as you want) until the timer runs out.
 5. **Rounds.** The TV plays a reel. Phones say "watch the TV". When the reel's time is up, phones
    show everyone's names. Vote. The TV reveals who liked it, and each phone flashes green (+100) or red.
-   The host presses **next** on the TV when everyone's ready.
+   The host clicks **next reel** on the TV (or presses **N**) when everyone's ready.
    - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
      You still score: 100 × the share of votes that named you (2 of 4 guessed you → +50).
+     On a shared reel, a vote for any of its owners counts for all of them.
    - While phones vote, the TV shows every player as a tile that lights up once they've voted.
    - Reels are shuffled so nobody's show up more than 3 times in a row.
-   - If several people liked the same reel, it plays once and any of their names counts as correct.
+   - A reel that everyone in the game has is left out, since nobody could vote on it.
+   - If several people liked the same reel, it plays once and any of their names counts as correct. That includes
+     people who liked it but weren't dealt it, as long as it's in the export they
+     imported. Turn on **shared likes from hands only** in the settings to count only players who were dealt it.
    - Once you've voted, your phone splits into **Yeah!** (top half) and **Nah!** (bottom half): do you like the
      reel? It stays up through the reveal and goes away when the next reel plays.
 6. **Awards.** At the end the TV hands out **most voted for** (people guessed you on reels that
@@ -50,9 +55,10 @@ npm install
 npm run tunnel     # builds the site, starts the server, and prints a link anyone can join from
 ```
 
-The TV's QR code uses that link. Your import stays on your phone: only the
-reels you end up with after rerolling (shortcode + creator) are sent to the laptop, and they're
-kept in memory only.
+The TV's QR code uses that link. Your export file stays on your phone. The laptop gets the
+reels you end up with after rerolling (shortcode + creator), plus the shortcodes of everything you liked
+or saved in the export, so it can tell when a reel belongs to more than one of you. Other players never
+see that list, and it's kept in memory only.
 
 ### Playing (same room or online)
 

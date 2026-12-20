@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Lobby, buildRounds, makeCode, CODE_ALPHABET, GameError, scoreFor, ownerPoints, spreadOut, MAX_RUN } from "../server/lobby.ts";
-import { MAX_NAME, MAX_PLAYERS, type Reel } from "../shared/types.ts";
+import { libraryChunks } from "../shared/library.ts";
+import { MAX_LIBRARY, MAX_NAME, MAX_PLAYERS, type Reel } from "../shared/types.ts";
 
 const reels = (prefix: string, n: number): Reel[] => Array.from({ length: n }, (_, i) => ({ code: `${prefix}code${i}`, kind: "reel" }));
 // Tests pin the public id so they can refer to players as "p0", "p1"…; the secret is what a device sends.
@@ -347,6 +348,77 @@ describe("waiting for the video before the watch clock starts", () => {
   });
 });
 
+describe("reels several people liked", () => {
+  it("counts everyone who liked it, even if only one was dealt it", () => {
+    setup(4);
+    lobby.addLibrary("p1", { first: true, liked: ["acode0", "other1"], saved: [] });
+    lobby.addLibrary("p2", { first: true, liked: [], saved: ["other2"] });
+    lobby.addLibrary("p2", { first: false, liked: [], saved: ["acode0"] }); // second part adds to the first
+    toGame({ p0: reels("a", 1) });
+    expect(lobby.rounds).toHaveLength(1); // liking a reel doesn't put it in the game
+    expect(lobby.rounds[0].ownerIds).toEqual(["p0", "p1", "p2"]);
+    expect(lobby.rounds[0].ownerVia).toEqual({ p0: "liked", p1: "liked", p2: "saved" });
+    expect(lobby.view("p1", t).round!.isYours).toBe(true);
+    advance(); // voting
+    lobby.vote("p3", "p2", t); // the only voter; naming any owner is right
+    expect(lobby.gains.p3).toBe(100);
+  });
+  it("with 'shared likes from hands only', counts just the players who were dealt it", () => {
+    setup(3);
+    expect(lobby.settings.sharedInHandsOnly).toBe(false);
+    lobby.updateSettings(TV, { sharedInHandsOnly: true });
+    lobby.addLibrary("p1", { first: true, liked: ["acode0"] });
+    toGame({ p0: reels("a", 1), p2: reels("a", 1) });
+    expect(lobby.rounds[0].ownerIds).toEqual(["p0", "p2"]);
+  });
+  it("leaves out a reel everyone has, unless there's nothing else", () => {
+    setup(2);
+    lobby.addLibrary("p1", { first: true, liked: ["acode0"] });
+    toGame({ p0: reels("a", 2) });
+    expect(lobby.rounds.map((r) => r.code)).toEqual(["acode1"]);
+    const only = buildRounds([{ id: "a", picks: reels("x", 1) }, { id: "b", picks: reels("x", 1) }], 0);
+    expect(only).toHaveLength(1);
+    // With a round cap, a left-out reel doesn't use up a round.
+    const p = ["a", "b"].map((id) => ({ id, picks: [...reels("x", 5), ...reels(id, 5)] }));
+    for (let i = 0; i < 50; i++) expect(buildRounds(p, 6)).toHaveLength(6);
+  });
+  it("keeps the lists only until the rounds are made", () => {
+    setup(2);
+    lobby.addLibrary("p1", { first: true, liked: ["other1"] });
+    expect(lobby.librarySize).toBe(1);
+    toGame({ p0: reels("a", 1) });
+    expect(lobby.librarySize).toBe(0);
+    lobby.addLibrary("p1", { first: true, liked: ["other1"] }); // mid-round: ignored
+    expect(lobby.librarySize).toBe(0);
+    lobby.endGame(TV);
+    lobby.addLibrary("p1", { first: true, liked: ["other1"] });
+    expect(lobby.librarySize).toBe(1);
+  });
+  it("caps how much one player can store", () => {
+    setup(1);
+    const many = Array.from({ length: MAX_LIBRARY + 5000 }, (_, i) => `code${i}`);
+    lobby.addLibrary("p0", { first: true, liked: ["x".repeat(40), ...many] });
+    expect(lobby.librarySize).toBe(MAX_LIBRARY);
+  });
+  it("a new import replaces the old list, and junk is ignored", () => {
+    setup(2);
+    lobby.addLibrary("p1", { first: true, liked: ["acode0"] });
+    lobby.addLibrary("p1", { first: true, liked: ["bcode0", 5, "bad code!"], saved: "x" });
+    expect([...lobby.players.get("p1")!.library]).toEqual([["bcode0", "liked"]]);
+  });
+  it("splits a big export into parts that add up to the whole", () => {
+    setup(1);
+    const likes = Array.from({ length: 12_000 }, (_, i) => ({ code: `code${i}`, via: i % 2 ? ("saved" as const) : undefined }));
+    const parts = libraryChunks(likes);
+    for (const part of parts) {
+      expect(JSON.stringify(part).length).toBeLessThan(200_000);
+      lobby.addLibrary("p0", part);
+    }
+    expect(lobby.players.get("p0")!.library.size).toBe(12_000);
+    expect(libraryChunks([])).toEqual([{ first: true, liked: [], saved: [] }]); // clears the list
+  });
+});
+
 describe("buildRounds cap", () => {
   it("draws evenly across players when capped", () => {
     const players = [
@@ -482,7 +554,9 @@ describe("no long runs", () => {
 
 it("speed bonus", () => {
   expect(scoreFor(true, 0, 0, 10_000, false)).toBe(100);
-  expect(scoreFor(true, 0, 0, 10_000, true)).toBe(150);
+  expect(scoreFor(true, 0, 0, 10_000, true)).toBe(200);
+  expect(scoreFor(true, 1_000, 0, 5_000, true)).toBe(172); // a second into a 5s vote
+  expect(scoreFor(true, 2_500, 0, 5_000, true)).toBe(135);
   expect(scoreFor(true, 10_000, 0, 10_000, true)).toBe(100);
   expect(scoreFor(false, 0, 0, 10_000, true)).toBe(0);
 });

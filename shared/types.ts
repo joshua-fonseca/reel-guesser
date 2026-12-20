@@ -19,13 +19,30 @@ export interface Reel {
   via?: Via; // missing = liked
 }
 
+/** The most reels remembered per player; the newest are sent first. */
+export const MAX_LIBRARY = 20_000;
+
+/**
+ * Reel codes someone liked or saved, so the server can tell when a reel in the game is also
+ * theirs even though it wasn't in their hand. Big lists are split; `first` starts a new list.
+ */
+export interface Library {
+  first: boolean;
+  liked: string[];
+  saved: string[];
+}
+
+/** Most extra points for an instant correct vote, when the speed bonus is on. */
+export const MAX_SPEED_BONUS = 100;
+
 export interface Settings {
   reelsPerPlayer: number; // 10–50
   rerollSeconds: number; // 15–180
   watchSeconds: number; // 3–60: how long the reel plays on the TV before voting opens
   guessSeconds: number; // 5–60
   maxRounds: number; // 0 = play every picked reel
-  speedBonus: boolean; // up to +50 for fast correct answers
+  speedBonus: boolean; // up to +MAX_SPEED_BONUS for fast correct answers
+  sharedInHandsOnly: boolean; // on = a reel is shared only by players who were dealt it; off = by everyone with it in their export
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,9 +52,10 @@ export const DEFAULT_SETTINGS: Settings = {
   guessSeconds: 5,
   maxRounds: 0,
   speedBonus: false,
+  sharedInHandsOnly: false,
 };
 
-export const SETTING_LIMITS: Record<Exclude<keyof Settings, "speedBonus">, [number, number]> = {
+export const SETTING_LIMITS: Record<Exclude<keyof Settings, "speedBonus" | "sharedInHandsOnly">, [number, number]> = {
   reelsPerPlayer: [10, 50],
   rerollSeconds: [15, 180],
   watchSeconds: [3, 60],
@@ -115,6 +133,8 @@ export interface ClientToServer {
   join: (p: { code: string; playerId: string; name?: string; avatar?: string; poolCount?: number; role?: Role }, ack: Ack<{ code: string }>) => void;
   leave: () => void;
   poolCount: (n: number, days?: number, via?: Via | "both") => void;
+  /** Everything this player liked or saved, whatever time range they play with. Never sent on to other players. */
+  library: (l: Library) => void;
   settings: (s: Partial<Settings>) => void;
   start: (ack: Ack) => void;
   picks: (reels: Reel[]) => void;

@@ -7,6 +7,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { execFileSync } from "node:child_process";
 import { Server, type Socket } from "socket.io";
+import { clock, wakeAt } from "./clock.ts";
 import { GameError, Lobby, makeCode } from "./lobby.ts";
 import type { ClientToServer, ServerToClient } from "../shared/types.ts";
 import { checkVideoResolver, isUnavailable, prefetch, resolveVideo, videoResolverAvailable } from "./video.ts";
@@ -14,6 +15,7 @@ const YTDLP_VERSION = checkVideoResolver();
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_LOBBIES = 200;
+const MAX_HELD_CODES = 1_000_000; // liked/saved reel codes kept across all lobbies, so nobody can fill the memory
 const MAX_LIVE_LOBBIES_PER_IP = 3; // a TV per IP is normal; 3 leaves room for a refresh or two
 const EMPTY_LOBBY_TTL_MS = 2 * 60_000; // no players and the TV gone → removed after this
 const VIDEO_WAIT_MS = 15_000; // longest a round's watch clock waits for its video
@@ -42,7 +44,7 @@ function viewFor(lobby: Lobby, id: string, now: number) {
 }
 
 const lobbies = new Map<string, Lobby>();
-const timers = new Map<string, NodeJS.Timeout>();
+const timers = new Map<string, () => void>(); // lobby code → cancels its timer
 /** socket.id → where that socket sits. playerId is the public id (or the TV's screen id). */
 const seats = new Map<string, { code: string; playerId: string }>();
 
@@ -96,7 +98,7 @@ function clientIp(socket: Socket): string {
 const isLive = (l: Lobby) => l.screenConnected || l.players.size > 0;
 
 function removeLobby(code: string): void {
-  clearTimeout(timers.get(code));
+  timers.get(code)?.();
   timers.delete(code);
   lobbies.delete(code);
 }
@@ -208,7 +210,7 @@ function holdForVideo(lobby: Lobby): void {
   Promise.race([Promise.all([resolveVideo(code), isUnavailable(code)]), timeout])
     .catch(() => null)
     .then((res) => {
-      const now = Date.now();
+      const now = clock();
       // Deleted / private reel: skip it without anyone seeing Instagram's "unavailable" page.
       const dead = res !== null && res[1] && !res[0];
       if (dead ? lobby.dropUnavailable(idx, now) : lobby.startWatch(idx, now)) sync(lobby);
@@ -217,7 +219,7 @@ function holdForVideo(lobby: Lobby): void {
 
 /** Push each player their personalised view, then (re)arm the phase timer. */
 function sync(lobby: Lobby): void {
-  const now = Date.now();
+  const now = clock();
   lobby.lastActive = now;
   for (const id of [lobby.hostId, ...lobby.players.keys()]) for (const s of socketsOf(lobby.code, id)) s.emit("state", viewFor(lobby, id, now));
 
@@ -230,16 +232,18 @@ function sync(lobby: Lobby): void {
   }
 
   // One timer per lobby: the phase deadline, or an owner lighting up on the "who voted" grid.
-  clearTimeout(timers.get(lobby.code));
+  // It always ends in a sync, which sets the next one, so a round can't get stuck.
+  timers.get(lobby.code)?.();
+  timers.delete(lobby.code);
   const wake = lobby.nextWake();
-  if (wake !== null) {
+  if (wake !== null)
     timers.set(
       lobby.code,
-      setTimeout(() => {
-        if (lobby.tick(Date.now())) sync(lobby);
-      }, Math.max(0, wake - now) + 20),
+      wakeAt(wake, () => {
+        lobby.tick(clock());
+        sync(lobby);
+      }),
     );
-  }
 }
 
 function newCode(): string {
@@ -306,7 +310,7 @@ io.on("connection", (socket) => {
         throw new GameError("Too many lobbies are in use from this network. Finish or close one of those games first.");
       if (lobbies.size >= MAX_LOBBIES) throw new GameError("Server is full, try again later");
       const code = newCode();
-      const lobby = new Lobby(code, p.screenId, Date.now());
+      const lobby = new Lobby(code, p.screenId, clock());
       lobby.holdForVideo = true; // every round waits for its video and a deleted-post check
       creatorIp.set(lobby, ip);
       lobbies.set(code, lobby);
@@ -334,7 +338,7 @@ io.on("connection", (socket) => {
         lobby.setConnected(lobby.hostId, true);
         id = lobby.hostId;
       } else {
-        id = lobby.addPlayer({ secret, name: p.name, avatar: p.avatar, poolCount: Number(p.poolCount) || 0 }, Date.now());
+        id = lobby.addPlayer({ secret, name: p.name, avatar: p.avatar, poolCount: Number(p.poolCount) || 0 }, clock());
       }
       const prev = seat();
       if (prev && (prev.code !== code || prev.playerId !== id)) leaveCurrent();
@@ -360,10 +364,17 @@ io.on("connection", (socket) => {
   });
 
   socket.on("poolCount", (n, days, via) => act((l, me) => l.setPoolCount(me, Number(n) || 0, Number(days) || 0, via)));
+  // Nothing on screen changes, so nobody needs an update.
+  socket.on("library", (part) => {
+    const s = seat();
+    let held = 0;
+    for (const l of lobbies.values()) held += l.librarySize;
+    if (s && isObj(part) && held < MAX_HELD_CODES) lobbyOf()?.addLibrary(s.playerId, part);
+  });
   socket.on("settings", (patch) => act((l, me) => l.updateSettings(me, isObj(patch) ? patch : {})));
-  socket.on("start", (ack) => act((l, me) => l.start(me, Date.now()), ack));
+  socket.on("start", (ack) => act((l, me) => l.start(me, clock()), ack));
   socket.on("picks", (reels) => act((l, me) => l.setPicks(me, Array.isArray(reels) ? reels : [])));
-  socket.on("vote", (target) => act((l, me) => l.vote(me, String(target), Date.now())));
+  socket.on("vote", (target) => act((l, me) => l.vote(me, String(target), clock())));
   // A Yeah!/Nah! tap only changes the tapper's own screen, so only they get an update.
   socket.on("react", (r) => {
     const l = lobbyOf();
@@ -375,12 +386,12 @@ io.on("connection", (socket) => {
       if (!(e instanceof GameError)) console.error(e);
       return;
     }
-    const now = Date.now();
+    const now = clock();
     l.lastActive = now; // tapping counts as activity, so the idle sweep leaves the lobby open
     for (const sock of socketsOf(l.code, s.playerId)) sock.emit("state", viewFor(l, s.playerId, now));
   });
-  socket.on("skip", () => act((l, me) => l.skip(me, Date.now())));
-  socket.on("next", () => act((l, me) => l.next(me, Date.now())));
+  socket.on("skip", () => act((l, me) => l.skip(me, clock())));
+  socket.on("next", () => act((l, me) => l.next(me, clock())));
   socket.on("endGame", () => act((l, me) => l.endGame(me)));
   socket.on("backToLobby", () => act((l, me) => l.backToLobby(me)));
   socket.on("kick", (target) =>
@@ -399,7 +410,7 @@ io.on("connection", (socket) => {
 // Sweep: lobbies nobody joined whose TV left go after 2 min; any lobby with nobody
 // connected goes after 30 min.
 setInterval(() => {
-  const now = Date.now();
+  const now = clock();
   for (const [code, l] of lobbies) {
     const idle = now - l.lastActive;
     if ((!isLive(l) && idle > EMPTY_LOBBY_TTL_MS) || (l.connectedCount === 0 && idle > 30 * 60_000)) removeLobby(code);

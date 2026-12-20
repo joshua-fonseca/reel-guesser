@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
 import { socket } from "../lib/game.ts";
 import { estimate } from "../lib/estimate.ts";
-import { MAX_PLAYERS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type PublicPlayer, type Settings } from "../../shared/types.ts";
+import { MAX_PLAYERS, MAX_SPEED_BONUS, MIN_PLAYERS, SETTING_LIMITS, type LobbyView, type PublicPlayer, type Settings } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { useBetterLobby } from "../lib/prefs.ts";
 import { BedroomScene, PingPongScene, PoolScene, SCENE_TOTAL } from "./Scenes.tsx";
@@ -257,8 +257,12 @@ export function TvLobby({ v }: { v: LobbyView }) {
           <Stepper k="guessSeconds" label="time to vote" unit="s" v={v} step={5} />
           <Stepper k="maxRounds" label="max rounds" v={v} step={10} />
           <label className="setting check">
-            <span>speed bonus (up to +50)</span>
+            <span>speed bonus (up to +{MAX_SPEED_BONUS})</span>
             <input type="checkbox" checked={v.settings.speedBonus} onChange={(e) => socket.emit("settings", { speedBonus: e.target.checked })} />
+          </label>
+          <label className="setting check" title="off: a reel counts for everyone who has it in their export. on: only for players who were dealt it.">
+            <span>shared likes from hands only</span>
+            <input type="checkbox" checked={v.settings.sharedInHandsOnly} onChange={(e) => socket.emit("settings", { sharedInHandsOnly: e.target.checked })} />
           </label>
           <p className="hint">
             ≈ {est.rounds} rounds · about {est.minutes} min

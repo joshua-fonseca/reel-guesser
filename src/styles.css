@@ -370,8 +370,8 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .lobby-settings { display: flex; flex-direction: column; gap: .2rem; }
 /* With scenes: ping pong above the settings, pool below, filling the column's height. */
 .lobby-side.with-scenes { align-self: stretch; justify-content: space-between; gap: 1rem; height: calc(100dvh - 4.5rem - var(--tv-pad)); }
-.lobby-side.with-scenes .scene { width: min(100%, 32vh); align-self: center; }
-@media (max-height: 800px) { .lobby-side.with-scenes { gap: .4rem; } .lobby-side.with-scenes .scene { width: min(100%, 27vh); } .lobby-side .setting { padding: .1rem 0; } }
+.lobby-side.with-scenes .scene { width: min(100%, 28vh); align-self: center; }
+@media (max-height: 800px) { .lobby-side.with-scenes { gap: .4rem; } .lobby-side.with-scenes .scene { width: min(100%, 26vh); } .lobby-side .setting { padding: .1rem 0; } }
 .lobby-side h2 { font-size: 1.05rem; padding-bottom: .4rem; margin-bottom: .3rem; border-bottom: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; }
 .lobby-side h2 small { color: var(--muted); font-size: .8rem; }
 .lobby-side .setting { padding: .2rem 0; }
@@ -400,6 +400,7 @@ html.tv-mode { font-size: clamp(14px, min(1.15vw, 2.1vh), 28px); }
 .tv-reel.loading { height: var(--reel-h); aspect-ratio: 9 / 16; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--rule-soft); }
 .tv-reel .embed { max-width: 540px; width: calc((var(--reel-h) - 2rem) * 0.62); }
 .tv-reel .embed iframe { height: calc(var(--reel-h) - 2rem); }
+.tv-reel .embed-paused { height: var(--reel-h); display: grid; place-items: center; color: var(--muted); }
 .unmute { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: var(--surface); }
 /* A round is exactly one screen tall: the side column never pushes the page into scrolling. */
 .tv-round { height: 100dvh; }

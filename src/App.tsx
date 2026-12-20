@@ -11,11 +11,12 @@ import { TvHome } from "./tv/TvHome.tsx";
 import { TvLobby } from "./tv/TvLobby.tsx";
 import { TvReroll, TvResults, TvRound } from "./tv/TvGame.tsx";
 import { MusicVolume, ThemeSwitch } from "./tv/VolumeControls.tsx";
+import { libraryChunks } from "../shared/library.ts";
 import { playMusic } from "./lib/tvAudio.ts";
 import type { TrackName } from "./lib/tvTracks.ts";
 
 export function App() {
-  const { view, offset, connected, kicked } = useGame();
+  const { view, offset, connected, synced, kicked } = useGame();
   const [likes, setLikesState] = useState<LikedReel[]>(getLikes);
   const [opts, setOpts] = useState<ImportOpts>(getImportOpts);
   const pool = usePlayablePool(likes, opts);
@@ -53,6 +54,14 @@ export function App() {
   useEffect(() => {
     if (view?.role === "player") socket.emit("poolCount", pool.length, poolDays, poolVia);
   }, [pool.length, poolDays, poolVia, view?.code, view?.role]);
+
+  // Send every reel we liked or saved (not just the time range), so a reel someone else was dealt
+  // counts as ours too. Again after a reconnect, in case the connection dropped partway, but never
+  // during rounds: the server doesn't need it then, and it could hold up a vote on a slow phone.
+  const wantsLibrary = synced && view?.role === "player" && ["lobby", "reroll", "results"].includes(view.phase);
+  useEffect(() => {
+    if (wantsLibrary) for (const part of libraryChunks(likes)) socket.emit("library", part);
+  }, [likes, wantsLibrary, view?.code]);
 
   const onImport = (l: LikedReel[], o: ImportOpts) => {
     setLikesState(l);

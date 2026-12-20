@@ -48,7 +48,7 @@ export function ImportPanel({
 
   return (
     <section className="card">
-      <h2>1 · your liked reels</h2>
+      <h2>1 · upload your reels</h2>
       <div
         className={`drop ${drag ? "drag" : ""}`}
         onClick={() => input.current?.click()}
@@ -123,7 +123,7 @@ export function ImportPanel({
           <li>Date range: <b>Last month</b> (or whatever you want, as long as it's a date range with at least 10 reels you've liked or saved). Format: <b>JSON</b>. Media quality: Low.</li>
           <li>Start export, wait for the email, download the .zip and drop it here.</li>
         </ol>
-        <p className="hint">Your file is read entirely on this device. The game server only gets reel links: the ones in your time range, to skip deleted or private reels, and the ones you end up picking.</p>
+        <p className="hint">Your file is read entirely on this device. The game server only gets the links to your liked and saved reels, to skip deleted ones and to spot reels you share with other players.</p>
       </details>
     </section>
   );

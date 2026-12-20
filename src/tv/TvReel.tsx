@@ -15,9 +15,18 @@ export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal">;
  * It plays while everyone's watching, pauses when voting opens, and at the reveal goes
  * back to the start (paused). The host can then watch the whole thing, or continue from
  * where voting cut it off.
- * The embed fallback can't be controlled from code, so none of that applies to it.
+ * The embed fallback can't be paused from code, so it's taken off the screen while people
+ * vote and comes back, stopped, at the reveal.
  */
-export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; phase: ReelPhase }) {
+export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { code: string; kind: ReelKind; phase: ReelPhase; deadline: number | null; offset: number }) {
+  // Stop when our own clock hits zero, so a late or lost message from the server can't leave the reel running.
+  const [timeUp, setTimeUp] = useState(false);
+  useEffect(() => {
+    if (serverPhase !== "watch" || deadline === null) return;
+    const t = setTimeout(() => setTimeUp(true), Math.max(0, deadline - (Date.now() + offset)));
+    return () => clearTimeout(t);
+  }, [serverPhase, deadline, offset]);
+  const phase: ReelPhase = serverPhase === "watch" && timeUp ? "guess" : serverPhase;
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -89,8 +98,8 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
   if (src === null)
     return (
       <div className="tv-reel">
-        <ReelEmbed code={code} kind={kind} />
-        <p className="hint center">click ▶ on the reel to play</p>
+        {phase === "guess" ? <div className="embed embed-paused">time's up</div> : <ReelEmbed code={code} kind={kind} />}
+        <p className="hint center">{phase === "guess" ? "the reel comes back after the vote" : "click ▶ on the reel to play"}</p>
       </div>
     );
   return (
@@ -100,7 +109,10 @@ export function TvReel({ code, kind, phase }: { code: string; kind: ReelKind; ph
         src={src}
         playsInline
         loop={phase === "watch"}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={(e) => {
+          if (phase === "guess") e.currentTarget.pause(); // e.g. a keyboard's play key
+          else setIsPlaying(true);
+        }}
         onPause={(e) => {
           setIsPlaying(false); // also fires when the reel reaches its end
           markSpot(e.currentTarget);

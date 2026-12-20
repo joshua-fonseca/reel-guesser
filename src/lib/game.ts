@@ -9,9 +9,10 @@ interface Store {
   view: LobbyView | null;
   offset: number; // serverNow - clientNow
   connected: boolean;
+  synced: boolean; // the server has sent our state since the last (re)connect
   kicked: boolean;
 }
-let store: Store = { view: null, offset: 0, connected: false, kicked: false };
+let store: Store = { view: null, offset: 0, connected: false, synced: false, kicked: false };
 const subs = new Set<() => void>();
 function set(patch: Partial<Store>) {
   store = { ...store, ...patch };
@@ -31,7 +32,7 @@ let leftCode: string | null = null;
 
 socket.on("state", (v) => {
   if (v.code === leftCode) return;
-  set({ view: v, offset: v.serverNow - Date.now() });
+  set({ view: v, synced: true, offset: v.serverNow - Date.now() });
   setLastLobby(v.code);
 });
 socket.on("kicked", () => {
@@ -39,7 +40,7 @@ socket.on("kicked", () => {
   setLastLobby(null);
   set({ view: null, kicked: true });
 });
-socket.on("disconnect", () => set({ connected: false }));
+socket.on("disconnect", () => set({ connected: false, synced: false }));
 socket.on("connect", () => {
   set({ connected: true });
   // Rejoin our seat after a refresh or a dropped connection.

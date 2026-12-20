@@ -5,6 +5,7 @@
 //   BOT_REELS="code1,code2" npx tsx test/bots.ts …  → bots submit those real reel codes instead of made-up ones
 import { io, type Socket } from "socket.io-client";
 import type { LobbyView } from "../shared/types.ts";
+import { libraryChunks } from "../shared/library.ts";
 import { EMOTES } from "../shared/emotes.ts";
 
 // Bots mix it up like real phones: some import likes, some saved posts, some both.
@@ -84,6 +85,8 @@ if (mode === "join") {
   assert(host.v!.role === "screen" && host.v!.players.length === 0, "TV is the host, not a player");
   const bots: Bot[] = [];
   for (let i = 0; i < 20; i++) { const b = await makeBot(i, i < 2 ? ["SharedReel01"] : []); await join(b, code, i); bots.push(b); }
+  // The last player liked every reel the others can be dealt, so every reel is theirs too.
+  for (const part of libraryChunks(["SharedReel01", ...bots.flatMap((_, i) => Array.from({ length: 10 }, (_, k) => `Bot${i}Reel${k}xx`))].map((code) => ({ code })))) bots[19].s.emit("library", part);
   await sleep(200);
   assert(host.v!.players.length === 20, "20 players joined");
   const extra = await makeBot(99, []);
@@ -157,8 +160,10 @@ if (mode === "join") {
 
   const t0 = Date.now();
   let sawOwnerLeak = false;
+  const reveals = new Map<number, string[]>();
   let rounds = new Set<number>();
   while (host.v!.phase !== "results" && Date.now() - t0 < 120_000) {
+    if (host.v!.phase === "reveal") reveals.set(host.v!.round!.index, host.v!.round!.ownerIds!);
     for (const b of [host, ...bots]) {
       const r = b.v?.round;
       if (r && b.v!.phase !== "reveal" && r.ownerIds) sawOwnerLeak = true;
@@ -168,6 +173,7 @@ if (mode === "join") {
   }
   assert(host.v!.phase === "results", `reached results in ${Math.round((Date.now() - t0) / 1000)}s`);
   assert(rounds.size === 6, "played 6 rounds (cap)");
+  assert(reveals.size > 0 && [...reveals.values()].every((o) => o.includes(bots[19].id)), "someone who liked a reel but wasn't dealt it is an owner too");
   assert(!sawOwnerLeak, "owner never sent before reveal");
   const total = host.v!.players.reduce((a, p) => a + p.score, 0);
   console.log("scores:", host.v!.players.map((p) => `${p.name}:${p.score}`).join(" "));

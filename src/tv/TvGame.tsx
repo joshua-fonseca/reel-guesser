@@ -2,9 +2,9 @@ import { socket } from "../lib/game.ts";
 import { medalFor, playersById, ranked, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
-import type { Award, LobbyView, PublicPlayer } from "../../shared/types.ts";
+import { MAX_SPEED_BONUS, type Award, type LobbyView, type PublicPlayer } from "../../shared/types.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { ReactFigure } from "../components/ReactFigure.tsx";
 import { Pen } from "./Scenes.tsx";
@@ -55,6 +55,16 @@ function Leaderboard({ v, limit = 5 }: { v: LobbyView; limit?: number }) {
 export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const r = v.round!;
 
+  // N does the same as the "next reel" button (only at the reveal, and once per press).
+  useEffect(() => {
+    if (v.phase !== "reveal") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "n" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) socket.emit("next");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [v.phase]);
+
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = playersById(v, r.ownerIds);
   // "liked by" / "saved by", or both when a shared reel was liked by one and saved by another.
@@ -78,7 +88,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   return (
     <main className="tv tv-round">
       <section className="tv-stage">
-        <TvReel key={r.code} code={r.code} kind={r.kind} phase={v.phase as ReelPhase /* a round is only shown in these */} />
+        <TvReel key={r.code} code={r.code} kind={r.kind} phase={v.phase as ReelPhase /* a round is only shown in these */} deadline={v.deadline} offset={offset} />
       </section>
 
       <section className="tv-side">
@@ -165,7 +175,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
               </div>
             </div>
             <div className="reveal-actions">
-              <button className="btn primary" onClick={() => socket.emit("next")}>
+              <button className="btn primary" title="or press N" onClick={() => socket.emit("next")}>
                 {r.index + 1 < r.total ? "next reel →" : "final results →"}
               </button>
               <EndGame />
@@ -247,7 +257,7 @@ function HowCalculated({ v }: { v: LobbyView }) {
           <dl>
             <dt>points</dt>
             <dd>
-              Guess right: 100{v.settings.speedBonus && ", plus up to 50 for being fast"}. Guess wrong: 0. If it's your reel, you get 100 × the share of votes that named you, so 3 out of 6 votes is 50.
+              Guess right: 100{v.settings.speedBonus && `, plus up to ${MAX_SPEED_BONUS} for being fast`}. Guess wrong: 0. If it's your reel, you get 100 × the share of votes that named you, so 3 out of 6 votes is 50. If a reel belongs to several people, a vote for any of them counts for all of them.
             </dd>
             <dt>most voted for</dt>
             <dd>Most votes received on reels that weren't theirs. It doesn't change anyone's points.</dd>

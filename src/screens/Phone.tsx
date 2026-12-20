@@ -110,7 +110,7 @@ export function PhoneRound({ v, offset }: { v: LobbyView; offset: number }) {
         <div className="result-big">{gain > 0 ? `+${gain}` : "😳"}</div>
         <h1>that was yours</h1>
         <p>
-          {total - fooled} of {total} guessed you
+          {total - fooled} of {total} guessed {r.ownerIds!.length > 1 ? "someone who has this reel" : "you"}
         </p>
         <Me v={v} />
       </main>
