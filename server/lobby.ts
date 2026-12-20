@@ -13,6 +13,7 @@ import {
   type Award,
   type LobbyView,
   type Phase,
+  type PlayedReel,
   type PublicPlayer,
   type Via,
   type Reel,
@@ -188,6 +189,8 @@ export class Lobby {
   players = new Map<string, Player>();
   deadline: number | null = null;
   rounds: Round[] = [];
+  /** This game's reels so far, with whose they were. */
+  played: PlayedReel[] = [];
   roundIndex = -1;
   votes = new Map<string, Vote>();
   guessStart = 0;
@@ -356,6 +359,7 @@ export class Lobby {
       p.wrongVotes = p.likes = p.dislikes = 0;
     }
     this.rounds = [];
+    this.played = [];
     this.roundIndex = -1;
     this.gameId++;
     this.notice = undefined;
@@ -399,6 +403,7 @@ export class Lobby {
     this.phase = "lobby";
     this.deadline = null;
     this.rounds = []; // nothing left to look up videos for
+    this.played = [];
     this.roundIndex = -1;
   }
 
@@ -652,6 +657,15 @@ export class Lobby {
       p.score += ownerPts;
       this.gains[id] = ownerPts;
     }
+    this.played.push({
+      code: round.code,
+      kind: round.kind,
+      creator: round.creator,
+      owners: round.ownerIds.flatMap((id) => {
+        const p = this.players.get(id);
+        return p ? [{ id, name: p.name, avatar: p.avatar, via: round.ownerVia[id] ?? "liked" }] : [];
+      }),
+    });
     this.phase = "reveal";
     this.deadline = null; // the host presses Next
   }
@@ -686,7 +700,7 @@ export class Lobby {
       deadline: this.deadline,
       serverNow: now,
       notice: this.notice,
-      ...(this.phase === "results" ? { awards: this.awards() } : {}),
+      ...(this.phase === "results" ? { awards: this.awards(), ...(forId === this.hostId ? { played: this.played } : {}) } : {}),
       round: inRound
         ? {
             index: this.roundIndex,

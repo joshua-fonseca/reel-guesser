@@ -75,6 +75,19 @@ small { color: var(--muted); font-size: .82rem; }
 .calc dt { font-weight: 500; }
 .calc dd { margin: 0 0 .8rem; }
 .calc dd small { display: block; }
+.link.summary-link { align-self: center; }
+.summary { width: min(80rem, calc(100vw - 2rem)); }
+.summary .calc-body { align-items: stretch; }
+.summary-head { display: flex; align-items: center; gap: .6rem; }
+.summary-head h2 { margin-right: auto; }
+.summary-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.2rem 1rem; }
+.summary-grid[hidden] { display: none; }
+.summary-reel { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.summary-play { position: absolute; left: .4rem; bottom: .4rem; padding: .1rem .5rem; font-size: .8rem; background: var(--ink); color: var(--surface); }
+.summary-owners { display: flex; flex-direction: column; gap: .2rem; margin-top: .4rem; font-size: .95rem; min-width: 0; overflow-wrap: anywhere; }
+.summary-owners small { color: var(--muted); }
+.summary-watch { --reel-h: calc(100dvh - 15rem); display: flex; justify-content: center; gap: 2rem; }
+.summary-watch .summary-owners { margin-top: 0; font-size: 1.2rem; }
 .debug-page { max-width: 64rem; }
 .debug-page .thumb-grid { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
 .debug-reel { position: relative; display: block; text-decoration: none; }

@@ -4,8 +4,8 @@ import { useVolumes } from "../lib/tvAudio.ts";
 import { VolumeSlider } from "./VolumeControls.tsx";
 import type { Phase, ReelKind } from "../../shared/types.ts";
 
-/** The round phases the reel is on screen for. */
-export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal">;
+/** The round phases the reel is on screen for, or "replay" when it's watched again after the game. */
+export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal"> | "replay";
 
 /**
  * Plays the reel on the TV. If the server could resolve a direct video URL
@@ -61,7 +61,7 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
-    if (phase !== "watch") {
+    if (phase === "guess" || phase === "reveal") {
       v.pause();
       markSpot(v);
     }
@@ -131,7 +131,7 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
         </button>
       )}
       <div className="reel-controls">
-        {phase === "reveal" && (
+        {(phase === "reveal" || phase === "replay") && (
           <div className="reel-buttons">
             {isPlaying ? (
               <button className="btn small" onClick={() => ref.current?.pause()}>

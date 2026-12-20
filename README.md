@@ -30,6 +30,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
      reel? It stays up through the reveal and goes away when the next reel plays.
 6. **Awards.** At the end the TV hands out **most voted for** (people guessed you on reels that
    weren't yours), **most based fyp** (most Yeah!s on your reels) and **most vile fyp** (most Nah!s).
+   **Reel summary**, the small link under "back to lobby", lists every reel from the game and whose it was. Click one to watch it again.
 
 ## Screenshots
 
@@ -43,6 +44,7 @@ The TV (shared screen) next to what a phone shows at the same moment, through on
 | **Voting** | ![TV while phones vote](screenshots/10-tv-vote.png) | <img src="screenshots/09-phone-vote.png" width="180" alt="Phone: who liked this?"> <img src="screenshots/15-phone-react.png" width="180" alt="Phone after voting: Yeah! or Nah!"> <img src="screenshots/18-phone-yours-vote.png" width="180" alt="Phone when the reel is yours: sit tight"> |
 | **Reveal** | ![TV reveal with owners, votes and leaderboard](screenshots/12-tv-reveal.png) | <img src="screenshots/11-phone-correct.png" width="180" alt="Phone: correct!"> <img src="screenshots/16-phone-yours.png" width="180" alt="Phone: that was yours"> |
 | **Game over** | ![TV final results and awards](screenshots/13-tv-results.png) | <img src="screenshots/14-phone-results.png" width="180" alt="Phone: your place"> |
+| **Reel summary** | ![TV list of the game's reels and whose they were](screenshots/19-tv-reel-summary.png) | |
 
 Before joining, each phone imports its Instagram export. The guide on the phone shows how to get it:
 

@@ -419,6 +419,29 @@ describe("reels several people liked", () => {
   });
 });
 
+describe("reel summary", () => {
+  it("lists the reels that were revealed, with their owners, for the TV only", () => {
+    setup(3);
+    toGame({ p0: reels("a", 2), p1: reels("b", 2) });
+    const shown: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      advance();
+      advance(); // voting runs out
+      shown.push(lobby.rounds[lobby.roundIndex].code);
+      expect(lobby.view(TV, t).played).toBeUndefined(); // not before the end
+      lobby.next(TV, t);
+    }
+    lobby.endGame(TV); // the third reel never got to its reveal
+    lobby.removePlayer("p0", t); // leaving doesn't erase whose reel it was
+    const played = lobby.view(TV, t).played!;
+    expect(played.map((r) => r.code)).toEqual(shown);
+    for (const r of played) expect(r.owners.map((o) => o.name)).toEqual([r.code.startsWith("a") ? "p0" : "p1"]);
+    expect(lobby.view("p1", t).played).toBeUndefined();
+    lobby.backToLobby(TV);
+    expect(lobby.played).toEqual([]);
+  });
+});
+
 describe("buildRounds cap", () => {
   it("draws evenly across players when capped", () => {
     const players = [

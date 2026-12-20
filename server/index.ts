@@ -73,10 +73,11 @@ function lanUrls(): string[] {
   return out;
 }
 
-/** Only reels in a round that's being played may be looked up (no free yt-dlp for strangers). */
+/** Only reels in a round that's being played, or on the results screen's summary, may be looked up (no free yt-dlp for strangers). */
 function inActiveGame(code: string): boolean {
   for (const l of lobbies.values())
     if ((l.phase === "watch" || l.phase === "guess" || l.phase === "reveal") && l.rounds.some((r) => r.code === code)) return true;
+    else if (l.phase === "results" && l.played.some((r) => r.code === code)) return true;
   return false;
 }
 

@@ -1,6 +1,7 @@
 import { socket } from "../lib/game.ts";
 import { medalFor, playersById, ranked, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
+import { ReelSummary, viaLabel } from "./ReelSummary.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
@@ -67,9 +68,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
 
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = playersById(v, r.ownerIds);
-  // "liked by" / "saved by", or both when a shared reel was liked by one and saved by another.
-  const vias = new Set(owners.map((o) => r.ownerVia?.[o.id] ?? "liked"));
-  const byLabel = vias.size > 1 ? "liked / saved by" : vias.has("saved") ? "saved by" : "liked by";
+  const byLabel = viaLabel(owners.map((o) => r.ownerVia?.[o.id] ?? "liked"));
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
   // Reveal: who got it (and for how much), then the wrong guesses grouped by who they named, most votes first.
   const right = voters.filter((p) => (r.gains?.[p.id] ?? 0) > 0);
@@ -140,7 +139,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
                 )}
               />
             </div>
-            {owners.length > 1 && <small>{vias.size > 1 ? "shared reel!" : vias.has("saved") ? "shared save!" : "shared like!"} either name counted.</small>}
+            {owners.length > 1 && <small>{{ "liked by": "shared like!", "saved by": "shared save!", "liked / saved by": "shared reel!" }[byLabel]} either name counted.</small>}
             <div className={`got-it${right.length > 5 ? " many" : ""}`}>
               {right.length ? (
                 <>
@@ -234,6 +233,7 @@ export function TvResults({ v }: { v: LobbyView }) {
       <button className="btn primary" onClick={() => socket.emit("backToLobby")}>
         back to lobby
       </button>
+      <ReelSummary reels={v.played ?? []} />
       <HowCalculated v={v} />
     </main>
   );

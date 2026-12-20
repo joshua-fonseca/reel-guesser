@@ -95,6 +95,14 @@ export interface RoundView {
   gains?: Record<string, number>; // playerId → points earned this round
 }
 
+/** A reel that got as far as its reveal, for the summary at the end. */
+export interface PlayedReel {
+  code: string;
+  kind: ReelKind;
+  creator?: string;
+  owners: { id: string; name: string; avatar: string; via: Via }[]; // as they were then, in case someone has left since
+}
+
 export type Role = "screen" | "player";
 
 /** An end-of-game award. Ties share it (several playerIds). */
@@ -120,6 +128,7 @@ export interface LobbyView {
   round: RoundView | null;
   notice?: string;
   awards?: Award[]; // only in "results"
+  played?: PlayedReel[]; // only in "results", and only for the TV
 }
 
 // ---- socket protocol ----
