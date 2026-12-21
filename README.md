@@ -18,7 +18,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
    show everyone's names. Vote. The TV reveals who liked it, and each phone flashes green (+100) or red.
    The host clicks **next reel** on the TV (or presses **N**) when everyone's ready.
    - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
-     You still score: 100 × the share of votes that named you (2 of 4 guessed you → +50).
+     You still score: the average of what the voters got (2 of 4 guessed you → +50, or more with the speed bonus).
      On a shared reel, a vote for any of its owners counts for all of them.
    - While phones vote, the TV shows every player as a tile that lights up once they've voted.
    - Reels are shuffled so nobody's show up more than 3 times in a row.
@@ -30,7 +30,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
      reel? It stays up through the reveal and goes away when the next reel plays.
 6. **Awards.** At the end the TV hands out **most voted for** (people guessed you on reels that
    weren't yours), **most based fyp** (most Yeah!s on your reels) and **most vile fyp** (most Nah!s).
-   **Reel summary**, the small link under "back to lobby", lists every reel from the game and whose it was. Click one to watch it again.
+   **Reel summary**, the small link under "back to lobby", lists every reel from the game: whose it was, who got points, and who gave it a Yeah! or a Nah!. Click one to watch it again and see everyone who had it.
 
 ## Screenshots
 

@@ -1,7 +1,7 @@
 import { socket } from "../lib/game.ts";
 import { medalFor, playersById, ranked, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
-import { ReelSummary, viaLabel } from "./ReelSummary.tsx";
+import { ReelSummary, ptsLabel, viaLabel } from "./ReelSummary.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
@@ -72,8 +72,6 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const voters = v.players.filter((p) => !(r.ownerIds ?? []).includes(p.id));
   // Reveal: who got it (and for how much), then the wrong guesses grouped by who they named, most votes first.
   const right = voters.filter((p) => (r.gains?.[p.id] ?? 0) > 0);
-  const gains = [...new Set(right.map((p) => r.gains![p.id]))].sort((a, b) => a - b);
-  const ptsLabel = gains.length > 1 ? `+${gains[0]}–${gains[gains.length - 1]}` : `+${gains[0] ?? 0}`;
   const wrongBy = new Map<string, PublicPlayer[]>();
   for (const p of voters) {
     const g = r.votes?.[p.id];
@@ -143,7 +141,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
             <div className={`got-it${right.length > 5 ? " many" : ""}`}>
               {right.length ? (
                 <>
-                  <b className="pts">{ptsLabel}</b>
+                  <b className="pts">{ptsLabel(right.map((p) => r.gains![p.id]))}</b>
                   <PlayerList players={right} />
                 </>
               ) : (
@@ -233,7 +231,7 @@ export function TvResults({ v }: { v: LobbyView }) {
       <button className="btn primary" onClick={() => socket.emit("backToLobby")}>
         back to lobby
       </button>
-      <ReelSummary reels={v.played ?? []} />
+      {v.summary && <ReelSummary summary={v.summary} />}
       <HowCalculated v={v} />
     </main>
   );
@@ -257,7 +255,7 @@ function HowCalculated({ v }: { v: LobbyView }) {
           <dl>
             <dt>points</dt>
             <dd>
-              Guess right: 100{v.settings.speedBonus && `, plus up to ${MAX_SPEED_BONUS} for being fast`}. Guess wrong: 0. If it's your reel, you get 100 × the share of votes that named you, so 3 out of 6 votes is 50. If a reel belongs to several people, a vote for any of them counts for all of them.
+              Guess right: 100{v.settings.speedBonus && `, plus up to ${MAX_SPEED_BONUS} for being fast`}. Guess wrong: 0. If it's your reel, you get the average of what the voters got: if 3 out of 6 are right, that's {v.settings.speedBonus ? "50 plus half of their average speed bonus" : "50"}. If a reel belongs to several people, a vote for any of them counts for all of them.
             </dd>
             <dt>most voted for</dt>
             <dd>Most votes received on reels that weren't theirs. It doesn't change anyone's points.</dd>

@@ -420,25 +420,33 @@ describe("reels several people liked", () => {
 });
 
 describe("reel summary", () => {
-  it("lists the reels that were revealed, with their owners, for the TV only", () => {
-    setup(3);
-    toGame({ p0: reels("a", 2), p1: reels("b", 2) });
-    const shown: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      advance();
-      advance(); // voting runs out
-      shown.push(lobby.rounds[lobby.roundIndex].code);
-      expect(lobby.view(TV, t).played).toBeUndefined(); // not before the end
-      lobby.next(TV, t);
-    }
-    lobby.endGame(TV); // the third reel never got to its reveal
+  it("lists the revealed reels with owners, points and reactions, for the TV only", () => {
+    setup(4);
+    toGame({ p0: reels("a", 3) });
+    advance(); // voting on the first reel
+    lobby.vote("p1", "p0", t); // right
+    lobby.react("p1", 1);
+    lobby.vote("p2", "p1", t); // wrong
+    lobby.react("p2", -1);
+    lobby.vote("p3", "p1", t); // wrong; that was everyone, so it's the reveal
+    lobby.react("p3", -1);
+    lobby.react("p2", 1); // changes their mind during the reveal
+    const first = lobby.rounds[0].code;
+    expect(lobby.view(TV, t).summary).toBeUndefined(); // not before the end
+    lobby.next(TV, t);
+    advance(); // voting on the second reel
+    lobby.vote("p1", "p0", t);
+    lobby.react("p1", -1);
+    lobby.endGame(TV); // it never got to its reveal
     lobby.removePlayer("p0", t); // leaving doesn't erase whose reel it was
-    const played = lobby.view(TV, t).played!;
-    expect(played.map((r) => r.code)).toEqual(shown);
-    for (const r of played) expect(r.owners.map((o) => o.name)).toEqual([r.code.startsWith("a") ? "p0" : "p1"]);
-    expect(lobby.view("p1", t).played).toBeUndefined();
+    const { reels: played, people } = lobby.view(TV, t).summary!;
+    expect(played).toHaveLength(1);
+    expect(played[0]).toMatchObject({ code: first, ownerVia: { p0: "liked" }, gains: { p0: 33, p1: 100 }, yeahs: ["p1", "p2"], nahs: ["p3"] });
+    expect(Object.keys(played[0].gains)).toHaveLength(2); // nobody with zero
+    expect(people.p0.name).toBe("p0");
+    expect(lobby.view("p1", t).summary).toBeUndefined();
     lobby.backToLobby(TV);
-    expect(lobby.played).toEqual([]);
+    expect(lobby.summary.reels).toEqual([]);
   });
 });
 
@@ -525,13 +533,23 @@ describe("reactions and awards", () => {
   });
 });
 
-it("owner points: 100 × the share of votes that named the owner", () => {
-  expect(ownerPoints(0, 4)).toBe(0);
-  expect(ownerPoints(1, 4)).toBe(25);
-  expect(ownerPoints(2, 4)).toBe(50);
-  expect(ownerPoints(4, 4)).toBe(100);
-  expect(ownerPoints(1, 3)).toBe(33);
-  expect(ownerPoints(0, 0)).toBe(0); // nobody voted
+it("owner points: the average of what the voters got", () => {
+  expect(ownerPoints([0, 0, 0, 0])).toBe(0);
+  expect(ownerPoints([100, 0, 0, 0])).toBe(25);
+  expect(ownerPoints([100, 100, 100, 100])).toBe(100);
+  expect(ownerPoints([100, 0, 0])).toBe(33);
+  expect(ownerPoints([])).toBe(0); // nobody voted
+});
+
+it("owners share in the speed bonus", () => {
+  setup(4);
+  lobby.updateSettings(TV, { speedBonus: true, guessSeconds: 5 });
+  toGame({ p0: reels("a", 1) });
+  advance(); // voting
+  lobby.vote("p1", "p0", t); // instantly: 200
+  lobby.vote("p2", "p0", t + 1000); // 172
+  lobby.vote("p3", "p1", t + 1000); // wrong: 0
+  expect(lobby.gains).toEqual({ p0: 124, p1: 200, p2: 172, p3: 0 });
 });
 
 describe("no long runs", () => {

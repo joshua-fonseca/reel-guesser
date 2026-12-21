@@ -100,7 +100,16 @@ export interface PlayedReel {
   code: string;
   kind: ReelKind;
   creator?: string;
-  owners: { id: string; name: string; avatar: string; via: Via }[]; // as they were then, in case someone has left since
+  ownerVia: Record<string, Via>; // ownerId → liked or saved
+  gains: Record<string, number>; // playerId → points, for everyone who got any
+  yeahs: string[]; // who gave it a Yeah!
+  nahs: string[]; // who gave it a Nah!
+}
+
+/** The whole game, reel by reel. Names are kept here too, in case someone has left since. */
+export interface GameSummary {
+  reels: PlayedReel[];
+  people: Record<string, { name: string; avatar: string }>;
 }
 
 export type Role = "screen" | "player";
@@ -128,7 +137,7 @@ export interface LobbyView {
   round: RoundView | null;
   notice?: string;
   awards?: Award[]; // only in "results"
-  played?: PlayedReel[]; // only in "results", and only for the TV
+  summary?: GameSummary; // only in "results", and only for the TV
 }
 
 // ---- socket protocol ----

@@ -77,7 +77,7 @@ function lanUrls(): string[] {
 function inActiveGame(code: string): boolean {
   for (const l of lobbies.values())
     if ((l.phase === "watch" || l.phase === "guess" || l.phase === "reveal") && l.rounds.some((r) => r.code === code)) return true;
-    else if (l.phase === "results" && l.played.some((r) => r.code === code)) return true;
+    else if (l.phase === "results" && l.summary.reels.some((r) => r.code === code)) return true;
   return false;
 }
 

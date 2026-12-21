@@ -13,7 +13,7 @@ import {
   type Award,
   type LobbyView,
   type Phase,
-  type PlayedReel,
+  type GameSummary,
   type PublicPlayer,
   type Via,
   type Reel,
@@ -164,9 +164,12 @@ export function spreadOut(rounds: Round[], rand = Math.random): Round[] {
   return best;
 }
 
-/** Points for owning a reel: 100 × the share of votes that named you or another owner (no speed bonus). */
-export function ownerPoints(correctVotes: number, totalVotes: number): number {
-  return totalVotes ? Math.round((100 * correctVotes) / totalVotes) : 0;
+/**
+ * Points for owning a reel: what its voters scored on average, speed bonus included, so sitting
+ * a round out is neither a gift nor a penalty. Without the bonus that's 100 × the share who got it.
+ */
+export function ownerPoints(voterPoints: number[]): number {
+  return voterPoints.length ? Math.round(voterPoints.reduce((a, b) => a + b, 0) / voterPoints.length) : 0;
 }
 
 /**
@@ -189,8 +192,8 @@ export class Lobby {
   players = new Map<string, Player>();
   deadline: number | null = null;
   rounds: Round[] = [];
-  /** This game's reels so far, with whose they were. */
-  played: PlayedReel[] = [];
+  /** This game's reels that got to their reveal, for the summary at the end. */
+  summary: GameSummary = { reels: [], people: {} };
   roundIndex = -1;
   votes = new Map<string, Vote>();
   guessStart = 0;
@@ -359,7 +362,7 @@ export class Lobby {
       p.wrongVotes = p.likes = p.dislikes = 0;
     }
     this.rounds = [];
-    this.played = [];
+    this.summary = { reels: [], people: {} };
     this.roundIndex = -1;
     this.gameId++;
     this.notice = undefined;
@@ -403,7 +406,7 @@ export class Lobby {
     this.phase = "lobby";
     this.deadline = null;
     this.rounds = []; // nothing left to look up videos for
-    this.played = [];
+    this.summary = { reels: [], people: {} };
     this.roundIndex = -1;
   }
 
@@ -522,6 +525,9 @@ export class Lobby {
         }
       }
     }
+    const last = this.summary.reels.at(-1);
+    if (round && last?.code === round.code)
+      for (const [id, r] of this.reactions) (r === 1 ? last.yeahs : last.nahs).push(id);
     this.reactions = new Map();
   }
 
@@ -639,33 +645,29 @@ export class Lobby {
       p.score += pts;
       this.gains[p.id] = pts;
     }
-    // One pass over the votes: right ones score the owners, wrong ones count towards the
-    // "most voted for" award (named on a reel that wasn't theirs).
-    let named = 0;
+    // Wrong votes count towards the "most voted for" award (named on a reel that wasn't theirs).
     for (const v of this.votes.values()) {
-      if (round.ownerIds.includes(v.target)) named++;
-      else {
-        const t = this.players.get(v.target);
-        if (t) t.wrongVotes++;
-      }
+      const t = round.ownerIds.includes(v.target) ? undefined : this.players.get(v.target);
+      if (t) t.wrongVotes++;
     }
-    // Owners score too: the more people who guessed it was theirs, the more they get.
-    const ownerPts = ownerPoints(named, this.votes.size);
+    // Owners score too: the more people who guessed it was theirs (and the faster), the more they get.
+    const ownerPts = ownerPoints([...this.votes.keys()].map((id) => this.gains[id] ?? 0));
     for (const id of round.ownerIds) {
       const p = this.players.get(id);
       if (!p) continue;
       p.score += ownerPts;
       this.gains[id] = ownerPts;
     }
-    this.played.push({
+    this.summary.reels.push({
       code: round.code,
       kind: round.kind,
       creator: round.creator,
-      owners: round.ownerIds.flatMap((id) => {
-        const p = this.players.get(id);
-        return p ? [{ id, name: p.name, avatar: p.avatar, via: round.ownerVia[id] ?? "liked" }] : [];
-      }),
+      ownerVia: round.ownerVia,
+      gains: Object.fromEntries(Object.entries(this.gains).filter(([, pts]) => pts > 0)),
+      yeahs: [], // people can still react until the next reel, so these are filled in by creditReactions
+      nahs: [],
     });
+    for (const p of this.players.values()) this.summary.people[p.id] = { name: p.name, avatar: p.avatar };
     this.phase = "reveal";
     this.deadline = null; // the host presses Next
   }
@@ -700,7 +702,7 @@ export class Lobby {
       deadline: this.deadline,
       serverNow: now,
       notice: this.notice,
-      ...(this.phase === "results" ? { awards: this.awards(), ...(forId === this.hostId ? { played: this.played } : {}) } : {}),
+      ...(this.phase === "results" ? { awards: this.awards(), ...(forId === this.hostId ? { summary: this.summary } : {}) } : {}),
       round: inRound
         ? {
             index: this.roundIndex,
