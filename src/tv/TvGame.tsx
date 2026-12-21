@@ -3,9 +3,10 @@ import { medalFor, playersById, ranked, rankOf } from "../lib/estimate.ts";
 import { TimerBar } from "../components/Timer.tsx";
 import { ReelSummary, ptsLabel, viaLabel } from "./ReelSummary.tsx";
 import { TvReel, type ReelPhase } from "./TvReel.tsx";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { MusicVolume, ThemeSwitch } from "./VolumeControls.tsx";
 import { MAX_SPEED_BONUS, type Award, type LobbyView, type PublicPlayer } from "../../shared/types.ts";
+import { Key, useKey } from "../components/Key.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { ReactFigure } from "../components/ReactFigure.tsx";
 import { Pen } from "./Scenes.tsx";
@@ -57,14 +58,7 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
   const r = v.round!;
 
   // N does the same as the "next reel" button (only at the reveal, and once per press).
-  useEffect(() => {
-    if (v.phase !== "reveal") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "n" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) socket.emit("next");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [v.phase]);
+  useKey("n", () => socket.emit("next"), v.phase === "reveal");
 
   const byId = new Map(v.players.map((p) => [p.id, p]));
   const owners = playersById(v, r.ownerIds);
@@ -172,8 +166,8 @@ export function TvRound({ v, offset }: { v: LobbyView; offset: number }) {
               </div>
             </div>
             <div className="reveal-actions">
-              <button className="btn primary" title="or press N" onClick={() => socket.emit("next")}>
-                {r.index + 1 < r.total ? "next reel →" : "final results →"}
+              <button className="btn primary" onClick={() => socket.emit("next")}>
+                {r.index + 1 < r.total ? "next reel →" : "final results →"} <Key letter="n" />
               </button>
               <EndGame />
             </div>

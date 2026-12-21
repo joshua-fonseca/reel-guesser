@@ -17,6 +17,7 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 5. **Rounds.** The TV plays a reel. Phones say "watch the TV". When the reel's time is up, phones
    show everyone's names. Vote. The TV reveals who liked it, and each phone flashes green (+100) or red.
    The host clicks **next reel** on the TV (or presses **N**) when everyone's ready.
+   At the reveal, **W** watches the reel from the start and **C** continues from where voting stopped it. Press the same key again to pause and unpause.
    - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
      You still score: the average of what the voters got (2 of 4 guessed you → +50, or more with the speed bonus).
      On a shared reel, a vote for any of its owners counts for all of them.

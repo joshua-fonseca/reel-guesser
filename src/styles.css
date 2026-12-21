@@ -125,6 +125,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 1.05rem; height: 1.05r
 .btn.primary { background: var(--ink); color: var(--on-ink); }
 .btn.primary:hover:not(:disabled) { background: var(--muted); border-color: var(--muted); }
 .btn.wide { width: 100%; padding: .95rem; }
+.key { display: inline-grid; place-items: center; min-width: 1.6em; padding: .1em .35em; border: 1px solid currentColor; border-bottom-width: 3px; border-radius: 4px; font: inherit; font-size: .72em; line-height: 1.2; opacity: .75; }
 .btn.small { padding: .35rem .65rem; font-size: .88rem; }
 .btn.ghost { border-color: var(--rule-soft); }
 .btn.danger { border-color: var(--rule-soft); }

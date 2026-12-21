@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../components/Avatar.tsx";
 import { ReactFigure } from "../components/ReactFigure.tsx";
 import { Thumb } from "../components/Thumb.tsx";
@@ -79,6 +79,12 @@ export function ReelSummary({ summary: { reels, people } }: { summary: GameSumma
   const [watching, setWatching] = useState<number | null>(null);
   const reel = watching === null ? undefined : reels[watching];
 
+  // The dialog is what scrolls, and it jumps to the top while the list is hidden: go back to where it was.
+  const place = useRef(0);
+  useLayoutEffect(() => {
+    if (open && watching === null && box.current) box.current.scrollTop = place.current;
+  }, [open, watching]);
+
   // The results music makes room for the reel's own sound.
   const quiet = !!reel;
   useEffect(() => {
@@ -93,6 +99,7 @@ export function ReelSummary({ summary: { reels, people } }: { summary: GameSumma
       <button
         className="link debug-link summary-link"
         onClick={() => {
+          place.current = 0;
           setOpen(true);
           box.current?.showModal();
         }}
@@ -129,11 +136,14 @@ export function ReelSummary({ summary: { reels, people } }: { summary: GameSumma
                 <Facts reel={reel} people={people} />
               </div>
             )}
-            {/* hidden rather than removed while watching, so going back keeps your place */}
+            {/* hidden rather than removed while watching, so the thumbnails don't load again */}
             <ul className="summary-list" hidden={!!reel}>
               {reels.map((r, i) => (
                 <li key={r.code}>
-                  <button className="summary-reel" title="watch it again" onClick={() => setWatching(i)}>
+                  <button className="summary-reel" title="watch it again" onClick={() => {
+                      place.current = box.current?.scrollTop ?? 0;
+                      setWatching(i);
+                    }}>
                     <span className="summary-thumb">
                       <Thumb code={r.code} kind={r.kind} creator={r.creator} />
                       <span className="summary-play">▶ {i + 1}</span>

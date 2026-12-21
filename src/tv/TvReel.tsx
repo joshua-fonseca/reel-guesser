@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Key, useKey } from "../components/Key.tsx";
 import { ReelEmbed } from "../components/ReelEmbed.tsx";
 import { useVolumes } from "../lib/tvAudio.ts";
 import { VolumeSlider } from "./VolumeControls.tsx";
@@ -13,8 +14,8 @@ export type ReelPhase = Extract<Phase, "watch" | "guess" | "reveal"> | "replay";
  * it falls back to Instagram's embed, which needs one click on ▶.
  *
  * It plays while everyone's watching, pauses when voting opens, and at the reveal goes
- * back to the start (paused). The host can then watch the whole thing, or continue from
- * where voting cut it off.
+ * back to the start (paused). The host can then watch the whole thing (W), or continue from
+ * where voting cut it off (C). The same button or key again pauses and unpauses.
  * The embed fallback can't be paused from code, so it's taken off the screen while people
  * vote and comes back, stopped, at the reveal.
  */
@@ -30,7 +31,9 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [muted, setMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [resumeAt, setResumeAt] = useState(0); // seconds; where the reel last stopped partway
+  const [resumeAt, setResumeAt] = useState(0); // seconds; where "continue" picks up: the voting cut-off, then wherever it got to
+  // Which button the reel was last started with. A replay starts by itself, so there C pauses it straight away.
+  const [mode, setMode] = useState<"whole" | "continue" | null>(serverPhase === "replay" ? "continue" : null);
   const ref = useRef<HTMLVideoElement>(null);
   const { reel: volume } = useVolumes();
 
@@ -94,6 +97,21 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
     v.play().catch(() => {});
   };
 
+  /** A button or its key: starts the reel its own way, or pauses / unpauses it if it's already going that way. */
+  const toggle = (which: "whole" | "continue") => {
+    const v = ref.current;
+    if (!v || (which === "continue" && !canContinue)) return;
+    if (mode === which && !v.paused) return v.pause();
+    if (mode === which && !v.ended) return playFrom(v.currentTime);
+    if (mode === "continue") markSpot(v);
+    setMode(which);
+    playFrom(which === "whole" ? 0 : resumeAt);
+  };
+  const canContinue = resumeAt > 0 || mode === "continue";
+  const hasButtons = phase === "reveal" || phase === "replay";
+  useKey("w", () => toggle("whole"), hasButtons);
+  useKey("c", () => toggle("continue"), hasButtons);
+
   if (src === undefined) return <div className="tv-reel loading">loading reel…</div>;
   if (src === null)
     return (
@@ -114,9 +132,10 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
           else setIsPlaying(true);
         }}
         onPause={(e) => {
-          setIsPlaying(false); // also fires when the reel reaches its end
-          markSpot(e.currentTarget);
+          setIsPlaying(false);
+          if (mode === "continue") markSpot(e.currentTarget);
         }}
+        onEnded={() => setMode(null)} // so either button starts afresh
         onError={() => setSrc(null)}
       />
       {muted && (
@@ -131,23 +150,15 @@ export function TvReel({ code, kind, phase: serverPhase, deadline, offset }: { c
         </button>
       )}
       <div className="reel-controls">
-        {(phase === "reveal" || phase === "replay") && (
+        {hasButtons && (
           <div className="reel-buttons">
-            {isPlaying ? (
-              <button className="btn small" onClick={() => ref.current?.pause()}>
-                ⏸ pause
+            <button className="btn small" onClick={() => toggle("whole")}>
+              {mode !== "whole" ? "▶ watch reel" : isPlaying ? "⏸ pause" : "▶ resume"} <Key letter="w" />
+            </button>
+            {canContinue && (
+              <button className="btn small" onClick={() => toggle("continue")}>
+                {mode === "continue" && isPlaying ? "⏸ pause" : "▶ continue reel"} <Key letter="c" />
               </button>
-            ) : (
-              <>
-                <button className="btn small" onClick={() => playFrom(0)}>
-                  ▶ watch the whole reel
-                </button>
-                {resumeAt > 0 && (
-                  <button className="btn small" onClick={() => playFrom(resumeAt)}>
-                    ▶ continue reel
-                  </button>
-                )}
-              </>
             )}
           </div>
         )}
