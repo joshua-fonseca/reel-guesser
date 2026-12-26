@@ -22,7 +22,7 @@ console.log("  opening a Cloudflare tunnel…");
 const tunnel = spawn(BIN, ["tunnel", "--no-autoupdate", "--url", `http://localhost:${PORT}`], { stdio: ["ignore", "pipe", "pipe"] });
 kids.push(tunnel);
 tunnel.on("error", (e: NodeJS.ErrnoException) => {
-  console.error(e.code === "ENOENT" ? "  cloudflared isn't installed. See the README (Friends on other networks)." : e);
+  console.error(e.code === "ENOENT" ? "  cloudflared isn't installed. See the README (Running it)." : e);
   quit(1);
 });
 tunnel.on("exit", (code) => {

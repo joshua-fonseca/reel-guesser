@@ -53,39 +53,134 @@ Before joining, each phone imports its Instagram export. The guide on the phone 
 
 ## Running it
 
-```bash
-npm install
-npm run tunnel     # builds the site, starts the server, and prints a link anyone can join from
-```
+You only need **one computer** to run the game. It's the one that shows the TV screen. Everyone else
+just uses their phone's browser and installs nothing.
 
-The TV's QR code uses that link. Your export file stays on your phone. The laptop gets the
-reels you end up with after rerolling (shortcode + creator), plus the shortcodes of everything you liked
-or saved in the export, so it can tell when a reel belongs to more than one of you. Other players never
-see that list, and it's kept in memory only.
+The steps below are typed into a **terminal**, a window where you type commands. Copy one box at a
+time, paste it in (right-click on Windows, Ctrl + Shift + V on Linux), press Enter, and wait for it to
+finish. If Linux asks for your password, type it and press Enter. Nothing shows while you type, which is normal.
 
-### Playing (same room or online)
+- On **Windows**, follow [Windows (untested)](#windows-untested).
+- On **Linux or Ubuntu**, follow [Linux / Ubuntu](#linux--ubuntu).
 
-Use the tunnel every time, whether everyone's on your Wi-Fi or some friends are joining from elsewhere:
+### Windows (untested)
 
-```bash
-npm run tunnel
-```
+Nobody has tried these steps on a Windows computer yet. If they don't work, see
+[the Ubuntu way](#windows-the-ubuntu-way) below.
 
-This opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)
-(no account needed) and starts the game behind it. It prints a public `https://….trycloudflare.com` link once
-the link is live, and the TV's QR code uses it automatically.
+#### Set it up (first time only)
 
-- The link changes every run, so send it fresh each game night.
-- Remote friends can't see your TV, so share it on a call (Discord, FaceTime…).
-- Needs `cloudflared` on the laptop. To install it (one file, no admin):
-  ```bash
-  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/cloudflared \
-    https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x ~/.local/bin/cloudflared
-  ```
-- Anyone with the link can open the site, but they still need the lobby code to join. They can't take
-  someone else's seat: each phone rejoins with a private token that's never shared.
+1. Click Start, type `PowerShell` and open it.
+2. Install what the game needs. Say yes if Windows asks for permission or to accept terms:
+   ```powershell
+   winget install OpenJS.NodeJS.LTS Git.Git Cloudflare.cloudflared yt-dlp.yt-dlp
+   ```
+   That's Node.js (runs the game), Git (downloads it), cloudflared (makes the link your friends join
+   with, free, no account) and yt-dlp (lets reels play by themselves on the TV).
+3. **Close PowerShell and open it again.**
+4. Download the game:
+   ```powershell
+   git clone https://github.com/joshua-fonseca/reel-guesser.git
+   cd reel-guesser
+   npm.cmd install
+   ```
 
-### Without the tunnel (same Wi-Fi only, optional)
+#### Play
+
+1. Open PowerShell and start the game:
+   ```powershell
+   cd reel-guesser
+   npm.cmd run tunnel
+   ```
+   If Windows asks whether to let Node.js through the firewall, allow it.
+2. Wait for the line `friends anywhere can join at: https://…`. It can take a minute or two.
+3. Open `http://localhost:3000/tv` in your web browser and click **host a game on this screen**.
+4. Everyone else scans the QR code on the screen with their phone.
+
+Leave PowerShell open while you play. To stop, click on it and press **Ctrl + C**. Friends far away
+can't see your screen, so share it on a call. The link is new every time.
+
+#### If something goes wrong
+
+- **"winget is not recognized"**: install **App Installer** from the Microsoft Store.
+- **"address already in use"**: the game is still running. Close its window, or restart the computer.
+- **Reels stopped playing by themselves**: run `winget upgrade yt-dlp.yt-dlp`.
+- **Get the newest version of the game**: in the `reel-guesser` folder, run `git pull`, then `npm.cmd install`.
+
+#### Windows, the Ubuntu way
+
+Ubuntu is a free add-on from Microsoft for Windows 10 and 11.
+
+1. Open PowerShell with right-click, **Run as administrator**, and run `wsl --install`.
+2. Restart your computer.
+3. Open **Ubuntu** from the Start menu and make up a username and password.
+4. Follow the Linux / Ubuntu steps below in that window.
+
+### Linux / Ubuntu
+
+#### Set it up (first time only)
+
+1. Get the basic tools:
+   ```bash
+   sudo apt update && sudo apt install -y git curl python3-venv
+   ```
+2. Install Node.js, which runs the game:
+   ```bash
+   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash
+   ```
+   **Close the terminal and open it again**, then:
+   ```bash
+   nvm install 24
+   ```
+3. Download the game:
+   ```bash
+   git clone https://github.com/joshua-fonseca/reel-guesser.git ~/reel-guesser
+   cd ~/reel-guesser && npm install
+   ```
+4. Install Cloudflare's tunnel tool, which makes the link your friends join with (free, no account):
+   ```bash
+   mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x ~/.local/bin/cloudflared
+   ```
+   This is for a regular Intel or AMD computer. On an ARM one (such as a Raspberry Pi), change `amd64` to `arm64`.
+5. Recommended: let reels play by themselves on the TV.
+   ```bash
+   python3 -m venv ~/.venvs/yt-dlp && ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
+   ```
+   Without this the game still works, but you click ▶ on every reel.
+
+#### Play
+
+1. Start the game:
+   ```bash
+   cd ~/reel-guesser && npm run tunnel
+   ```
+2. Wait for the line `friends anywhere can join at: https://…`. It can take a minute or two.
+3. Open `http://localhost:3000/tv` in your web browser and click **host a game on this screen**.
+4. Everyone else scans the QR code on the screen with their phone.
+
+Leave the terminal open while you play. To stop, click on it and press **Ctrl + C**.
+
+- It works the same whether your friends are in the same room or far away. Friends far away can't see
+  your screen, so share it on a call (Discord, FaceTime…).
+- The link is new every time, so send it again each game night.
+- Anyone with the link can open the page, but they also need the game's 6-letter code to join.
+
+#### If something goes wrong
+
+- **"address already in use"**: the game is still running somewhere. Run `fuser -k 3000/tcp`, then start it again.
+- **The link won't open on a phone**: wait for the `friends anywhere` line, or turn the phone's Wi-Fi off and on.
+- **Reels stopped playing by themselves**: run `~/.venvs/yt-dlp/bin/pip install -U yt-dlp`.
+- **Get the newest version of the game**: run `cd ~/reel-guesser && git pull && npm install`.
+
+### What gets shared
+
+Your export file stays on your phone. The computer running the game gets the reels you end up with
+after rerolling (the reel's ID and who made it), plus the IDs of everything you liked or saved in the
+export, so it can tell when a reel belongs to more than one of you. Other players never see that list,
+and it's forgotten when the game is closed.
+
+<details>
+<summary><b>For technical users: playing over Wi-Fi without the tunnel</b></summary>
 
 `npm start` alone also works when everyone's on the laptop's Wi-Fi, but only if phones can reach the laptop
 directly. If they can't, just use `npm run tunnel` instead.
@@ -104,22 +199,10 @@ The game runs inside WSL, so for phones to reach the laptop directly they need i
   `%UserProfile%\.wslconfig` and run `wsl --shutdown`, or forward the port:
   `netsh interface portproxy add v4tov4 listenport=3000 connectaddress=<that 172.x ip> connectport=3000`.
 
-### Auto-playing reels on the TV (recommended)
+Each reel's video is looked up with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and passed through the laptop.
+The server uses `~/.local/bin/yt-dlp`, `~/.venvs/yt-dlp/bin/yt-dlp` or the one on your PATH; set `YTDLP` to use another.
 
-Instagram's embed player can't be started from code. Without help, the host clicks ▶ on every reel.
-With [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed on the laptop, the server looks up each reel's
-video file ahead of time and passes it through to the TV. Reels then play on their own, with sound,
-the moment the round starts. Any reel it can't look up falls back to the embed.
-
-Install it once (Ubuntu's apt version is usually too old for Instagram):
-
-```bash
-python3 -m venv ~/.venvs/yt-dlp && ~/.venvs/yt-dlp/bin/pip install -U yt-dlp
-mkdir -p ~/.local/bin && ln -sf ~/.venvs/yt-dlp/bin/yt-dlp ~/.local/bin/yt-dlp   # puts it on PATH
-```
-
-Or leave it off your PATH and run `YTDLP=~/.venvs/yt-dlp/bin/yt-dlp npm start`. If reels stop
-resolving some day, Instagram probably changed something. Update with `~/.venvs/yt-dlp/bin/pip install -U yt-dlp`.
+</details>
 
 ## Development
 
