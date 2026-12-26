@@ -5,33 +5,44 @@ they liked, a TV plays them one at a time, and everyone votes on their phone for
 
 ## How a game goes
 
-1. **TV.** Open `http://localhost:3000/tv` on the laptop that's plugged into the TV and click **host a game**.
-   The TV shows a QR code, the address, and a 6-letter code.
-2. **Phones.** Everyone scans the QR code, imports their Instagram export (the `.zip`, or
-   `liked_posts.json` / `saved_posts.json` from inside it; saved posts play just like likes), picks a name and an emote (the top 100 trending on BetterTTV), and joins.
-3. **Settings (on the TV).** Reels per player (10–50), reroll time (default 30s), how long each reel
-   plays (default 10s), voting time (default 5s), a round cap, and an optional speed bonus
-   (up to +100 for a right guess; it drops fastest in the first moments).
-4. **Reroll.** Each phone deals a random hand of N thumbnails from that person's likes. Don't like the
-   hand? **Reroll all** (as many times as you want) until the timer runs out.
-5. **Rounds.** The TV plays a reel. Phones say "watch the TV". When the reel's time is up, phones
-   show everyone's names. Vote. The TV reveals who liked it, and each phone flashes green (+100) or red.
-   The host clicks **next reel** on the TV (or presses **N**) when everyone's ready.
-   At the reveal, **W** watches the reel from the start and **C** continues from where voting stopped it. Press the same key again to pause and unpause.
-   - If you liked the reel, you sit that round out (and the phone tells you to keep a straight face).
-     You still score: the average of what the voters got (2 of 4 guessed you → +50, or more with the speed bonus).
-     On a shared reel, a vote for any of its owners counts for all of them.
-   - While phones vote, the TV shows every player as a tile that lights up once they've voted.
-   - Reels are shuffled so nobody's show up more than 3 times in a row.
-   - A reel that everyone in the game has is left out, since nobody could vote on it.
-   - If several people liked the same reel, it plays once and any of their names counts as correct. That includes
-     people who liked it but weren't dealt it, as long as it's in the export they
-     imported. Turn on **shared likes from hands only** in the settings to count only players who were dealt it.
-   - Once you've voted, your phone splits into **Yeah!** (top half) and **Nah!** (bottom half): do you like the
-     reel? It stays up through the reveal and goes away when the next reel plays.
-6. **Awards.** At the end the TV hands out **most voted for** (people guessed you on reels that
-   weren't yours), **most based fyp** (most Yeah!s on your reels) and **most vile fyp** (most Nah!s).
-   **Reel summary**, the small link under "back to lobby", lists every reel from the game: whose it was, who got points, and who gave it a Yeah! or a Nah!. Click one to watch it again and see everyone who had it.
+1. **Host.** Open `http://localhost:3000/tv` on the computer plugged into the TV and click **host a game**.
+2. **Join.** Everyone scans the QR code, adds their Instagram export (a `.zip`), and picks a name and emote.
+3. **Pick.** Your phone deals a random set of your reels. Don't like them? **Reroll all** until time runs out.
+4. **Watch and vote.** The TV plays a reel, then everyone votes on their phone for who liked it.
+5. **Reveal.** The TV shows whose it was, then the host clicks **next reel**. Once you've voted, you can tap **Yeah!** or **Nah!** to rate the reel.
+6. **Awards.** At the end the TV shows the leaderboard and some fun awards.
+
+### Scoring
+
+- A right guess is **+100**. With the speed bonus on, fast right guesses get up to 100 more.
+- If the reel is yours, you don't vote. You get the **average of what the voters got**
+  (2 of 4 guess right → +50, or more with the speed bonus). Keep a straight face.
+
+### Shared reels
+
+- If several people liked the same reel, it plays once and **any of their names is correct**.
+- This checks everyone's whole export, not just the reels they were dealt.
+- A reel that everyone has is left out, since there'd be nobody to vote on it.
+
+### Settings
+
+| Setting | Choices |
+| --- | --- |
+| Reels per player | 10 to 50, 10 by default |
+| Reroll time | 30 seconds by default |
+| Reel plays for | 10 seconds by default |
+| Time to vote | 5 seconds by default |
+| Round limit | Stops the game after that many reels |
+| Speed bonus | Off by default. The bonus drops fastest in the first moments |
+| Shared likes from hands only | Off by default. When on, only reels people were dealt count as shared |
+
+### At the end
+
+- **Most voted for:** people guessed you on reels that weren't yours.
+- **Most based fyp:** the most Yeah!s on your reels.
+- **Most vile fyp:** the most Nah!s.
+- **Reel summary**, the small link under "back to lobby", lists every reel: whose it was, who got points, and
+  who rated it. Click one to watch it again.
 
 ## Screenshots
 
